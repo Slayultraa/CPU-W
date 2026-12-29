@@ -2,7 +2,7 @@
 
 [![Built with Google Antigravity](https://img.shields.io/badge/Built%20with-Google%20Antigravity-F40201?style=flat-square)](https://antigravity.google)
 
-**CPU-W** (`v1.1.0.0`) is a **CPU-Z for Android** inspired hardware & system diagnostics app built for **Windows 10 Mobile** using Universal Windows Platform (UWP) C# / XAML.
+**CPU-W** (`v1.1.1.0`) is a **CPU-Z for Android** inspired hardware & system diagnostics app built for **Windows 10 Mobile** using Universal Windows Platform (UWP) C# / XAML.
 
 It blends the classic dark two-column **CPU-Z Android** telemetry layout with a **bright red accent theme** (`#F40201` / `#FF4040` / `#FF1717`), custom red microchip branding, custom Qualcomm Snapdragon SoC badge, an **Anti-Spoof Original Hardware Identification Engine**, and native **Windows 10 Mobile UWP** UX patterns (`Pivot` swipe navigation, dark mobile `StatusBar`, and bottom `CommandBar` built with `Segoe MDL2 Assets` icons compatible down to Windows 10 Mobile **build `10586` / Version 1511** through **`15254` / Version 1709**).
 
@@ -33,7 +33,7 @@ When a spoof is detected, CPU-W displays a **`REGISTRY SPOOF DETECTED`** banner 
 - **BATTERY:** Live `Windows.Devices.Power.Battery` & `PowerManager` report—battery percentage bar, health %, charge/discharge status, power source, Energy Saver state, battery chemistry, live charge/discharge rate (`mW`), design/full/remaining capacity (`mWh`), and wear level.
 - **THERMAL:** Thermal zone status overview under the UWP AppContainer sandbox with toggleable `°C` / `°F` unit preference.
 - **SENSORS:** Lazy-loaded live hardware sensor streaming (`Accelerometer`, `Gyrometer`, `Magnetometer`, `Compass`, `Inclinometer`, `Ambient Light`, `Barometer`, `Orientation`, `Proximity`) active only while viewing the tab to save battery and keep launch instant.
-- **ABOUT:** App version, `°C` / `°F` switch, live cluster estimate vs. rated clock range switch, manual hardware profile preview selector (including a built-in **Spoof Demo** mode + 25+ Lumia & OEM Windows Phone profiles), and one-tap **Copy Report** / **Share Specs** plain-text validation exporter.
+- **ABOUT:** App version, `°C` / `°F` switch, **Registry spoof warning banner** show/hide switch, live cluster estimate vs. rated clock range switch, manual hardware profile preview selector (including a built-in **Spoof Demo** mode + 25+ Lumia & OEM Windows Phone profiles), and one-tap **Copy Report** / **Share Specs** plain-text validation exporter.
 
 ---
 
@@ -44,7 +44,7 @@ Pre-built signed ARM install files are included in [`CPU-W Files For Install/`](
 1. Enable **Developer Mode** on your phone (**Settings → Update & security → For developers**).
 2. Install [`CPU-W.cer`](CPU-W%20Files%20For%20Install/CPU-W.cer) first to trust the signing certificate.
 3. Install the two ARM runtime packages in [`CPU-W Files For Install/Dependencies/`](CPU-W%20Files%20For%20Install/Dependencies/) (`Microsoft.VCLibs.ARM.14.00.appx` and `Microsoft.NET.Native.Runtime.1.7.appx`) if not already present on your phone.
-4. Install [`CPU-W_1.1.0.0_ARM.appx`](CPU-W%20Files%20For%20Install/CPU-W_1.1.0.0_ARM.appx) via File Explorer on the phone or **Windows Device Portal** from a PC browser.
+4. Install [`CPU-W_1.1.1.0_ARM.appx`](CPU-W%20Files%20For%20Install/CPU-W_1.1.1.0_ARM.appx) via File Explorer on the phone or **Windows Device Portal** from a PC browser.
 
 ---
 

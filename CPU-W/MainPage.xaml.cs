@@ -187,6 +187,18 @@ namespace CpuW
             ShowToast("Temperature unit: " + ViewModel.TemperatureUnitLabel);
         }
 
+        private void OnHideSpoofBannerClicked(object sender, RoutedEventArgs e)
+        {
+            ViewModel.ShowSpoofBanner = false;
+            ShowToast("Spoof banner hidden (re-enable in ABOUT)");
+        }
+
+        private void OnToggleSpoofBannerClicked(object sender, RoutedEventArgs e)
+        {
+            ViewModel.ShowSpoofBanner = !ViewModel.ShowSpoofBanner;
+            ShowToast(ViewModel.ShowSpoofBanner ? "Spoof banner shown" : "Spoof banner hidden");
+        }
+
         private void OnOpenAboutClicked(object sender, RoutedEventArgs e)
         {
             MainPivot.SelectedIndex = 6;

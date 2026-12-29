@@ -181,6 +181,7 @@
                             <MenuFlyoutItem Text="Share spec report" Click="OnShareReportClicked" />
                             <MenuFlyoutSeparator />
                             <MenuFlyoutItem Text="Toggle °C / °F" Click="OnToggleTempUnitClicked" />
+                            <MenuFlyoutItem Text="Toggle spoof banner" Click="OnToggleSpoofBannerClicked" />
                             <MenuFlyoutItem Text="Jump to About / Settings" Click="OnOpenAboutClicked" />
                         </MenuFlyout>
                     </Button.Flyout>
@@ -220,10 +221,26 @@
                                     Padding="16,10,16,10"
                                     Visibility="{Binding IsSpoofBannerVisible, Converter={StaticResource BoolToVis}}">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding SpoofBannerHeadline}"
-                                               Foreground="#FF4040"
-                                               FontSize="12.5"
-                                               FontWeight="Bold" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{Binding SpoofBannerHeadline}"
+                                                   Foreground="#FF4040"
+                                                   FontSize="12.5"
+                                                   FontWeight="Bold"
+                                                   VerticalAlignment="Center" />
+                                        <Button Grid.Column="1"
+                                                Content="Hide"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Foreground="#B0B0B0"
+                                                FontSize="11.5"
+                                                Padding="8,2,0,2"
+                                                Click="OnHideSpoofBannerClicked" />
+                                    </Grid>
                                     <TextBlock Text="{Binding SpoofBannerDetail}"
                                                Foreground="#F0F0F0"
                                                FontSize="12.5"
@@ -292,10 +309,26 @@
                                     Padding="16,12,16,12"
                                     Visibility="{Binding IsSpoofBannerVisible, Converter={StaticResource BoolToVis}}">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding SpoofBannerHeadline}"
-                                               Foreground="#FF4040"
-                                               FontSize="13.5"
-                                               FontWeight="Bold" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{Binding SpoofBannerHeadline}"
+                                                   Foreground="#FF4040"
+                                                   FontSize="13.5"
+                                                   FontWeight="Bold"
+                                                   VerticalAlignment="Center" />
+                                        <Button Grid.Column="1"
+                                                Content="Hide"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Foreground="#B0B0B0"
+                                                FontSize="11.5"
+                                                Padding="8,2,0,2"
+                                                Click="OnHideSpoofBannerClicked" />
+                                    </Grid>
                                     <TextBlock Text="{Binding SpoofBannerDetail}"
                                                Foreground="#F0F0F0"
                                                FontSize="13"
@@ -486,6 +519,14 @@
                                                       OnContent="Live cluster estimate"
                                                       OffContent="Rated min–max range"
                                                       IsOn="{Binding EstimateLiveClocks, Mode=TwoWay}"
+                                                      Foreground="{StaticResource CpuWTextPrimaryBrush}" />
+
+                                        <Rectangle Height="1" Fill="{StaticResource CpuWDividerBrush}" Margin="0,8,0,10" />
+
+                                        <ToggleSwitch Header="Registry spoof warning banner"
+                                                      OnContent="Shown"
+                                                      OffContent="Hidden"
+                                                      IsOn="{Binding ShowSpoofBanner, Mode=TwoWay}"
                                                       Foreground="{StaticResource CpuWTextPrimaryBrush}" />
 
                                         <Rectangle Height="1" Fill="{StaticResource CpuWDividerBrush}" Margin="0,8,0,10" />

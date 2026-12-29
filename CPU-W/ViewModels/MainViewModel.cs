@@ -26,6 +26,7 @@ namespace CpuW.ViewModels
     {
         private const string SettingTempUnitKey = "TempUnitFahrenheit";
         private const string SettingEstimateClockKey = "EstimateLiveClocks";
+        private const string SettingShowSpoofBannerKey = "ShowSpoofBanner";
         private const string SettingProfileOverrideKey = "ProfileOverrideId";
 
         private readonly SystemInfoService _systemService = new SystemInfoService();
@@ -53,9 +54,10 @@ namespace CpuW.ViewModels
         private string _batteryHeadlinePercent = "--%";
         private string _batteryHeadlineStatus = "Reading battery...";
         private double _batteryBarPercent;
-        private string _appVersionText = "Version 1.1.0.0";
+        private string _appVersionText = "Version 1.1.1.0";
         private bool _useFahrenheit;
         private bool _estimateLiveClocks = true;
+        private bool _showSpoofBanner = true;
         private ProfileChoice _selectedProfileChoice;
         private bool _isInitializing = true;
         private bool _sensorsInitialized;
@@ -194,6 +196,19 @@ namespace CpuW.ViewModels
             }
         }
 
+        public bool ShowSpoofBanner
+        {
+            get { return _showSpoofBanner; }
+            set
+            {
+                if (SetField(ref _showSpoofBanner, value))
+                {
+                    SaveSetting(SettingShowSpoofBannerKey, value);
+                    UpdateSpoofBannerState();
+                }
+            }
+        }
+
         public string TemperatureUnitLabel
         {
             get { return UseFahrenheit ? "°F" : "°C"; }
@@ -239,6 +254,10 @@ namespace CpuW.ViewModels
                 if (values.ContainsKey(SettingEstimateClockKey) && values[SettingEstimateClockKey] is bool)
                 {
                     _estimateLiveClocks = (bool)values[SettingEstimateClockKey];
+                }
+                if (values.ContainsKey(SettingShowSpoofBannerKey) && values[SettingShowSpoofBannerKey] is bool)
+                {
+                    _showSpoofBanner = (bool)values[SettingShowSpoofBannerKey];
                 }
                 string overrideId = values.ContainsKey(SettingProfileOverrideKey)
                     ? values[SettingProfileOverrideKey] as string
@@ -442,7 +461,21 @@ namespace CpuW.ViewModels
             }
 
             // Update Spoof Alert Banner bindings
-            if (_spoofResult != null && _spoofResult.IsSpoofed)
+            UpdateSpoofBannerState();
+
+            // Refresh battery fallback capacity with resolved original profile
+            _batterySnap = _batteryService.GetSnapshot(_activeProfile);
+
+            RebuildSocRows();
+            RebuildDeviceRows();
+            RebuildSystemRows();
+            RebuildBatteryRows();
+            RebuildThermalRows();
+        }
+
+        private void UpdateSpoofBannerState()
+        {
+            if (_showSpoofBanner && _spoofResult != null && _spoofResult.IsSpoofed)
             {
                 IsSpoofBannerVisible = true;
                 SpoofBannerHeadline = _spoofResult.BannerHeadline;
@@ -456,15 +489,6 @@ namespace CpuW.ViewModels
                 SpoofBannerDetail = "";
                 SpoofBannerProof = "";
             }
-
-            // Refresh battery fallback capacity with resolved original profile
-            _batterySnap = _batteryService.GetSnapshot(_activeProfile);
-
-            RebuildSocRows();
-            RebuildDeviceRows();
-            RebuildSystemRows();
-            RebuildBatteryRows();
-            RebuildThermalRows();
         }
 
         private void RebuildSocRows()
