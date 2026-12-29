@@ -55,7 +55,7 @@ namespace CpuW.ViewModels
         private string _batteryHeadlinePercent = "--%";
         private string _batteryHeadlineStatus = "Reading battery...";
         private double _batteryBarPercent;
-        private string _appVersionText = "Version 1.2.1.0";
+        private string _appVersionText = "Version 1.2.2.0";
         private bool _useFahrenheit;
         private bool _estimateLiveClocks = true;
         private bool _showSpoofBanner = true;

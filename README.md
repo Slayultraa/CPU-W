@@ -2,7 +2,7 @@
 
 [![Built with Google Antigravity](https://img.shields.io/badge/Built%20with-Google%20Antigravity-F40201?style=flat-square)](https://antigravity.google)
 
-**CPU-W** (`v1.2.1.0`) is a **CPU-Z for Android** inspired hardware & system diagnostics app built for **Windows 10 Mobile** using Universal Windows Platform (UWP) C# / XAML.
+**CPU-W** (`v1.2.2.0`) is a **CPU-Z for Android** inspired hardware & system diagnostics app built for **Windows 10 Mobile** using Universal Windows Platform (UWP) C# / XAML.
 
 It blends the classic dark two-column **CPU-Z Android** telemetry layout with a **bright red accent theme** (`#F40201` / `#FF4040` / `#FF1717`), a **transparent Start screen Live Tile** that reveals your phone's wallpaper and flips to show your **CPU & GPU name**, custom Qualcomm Snapdragon SoC badge, an **Anti-Spoof Original Hardware Identification Engine**, and native **Windows 10 Mobile UWP** UX patterns (`Pivot` swipe navigation, dark mobile `StatusBar`, and bottom `CommandBar` built with `Segoe MDL2 Assets` icons compatible down to Windows 10 Mobile **build `10586` / Version 1511** through **`15254` / Version 1709**).
 
@@ -44,7 +44,7 @@ Pre-built signed ARM install files are included in [`CPU-W Files For Install/`](
 1. Enable **Developer Mode** on your phone (**Settings → Update & security → For developers**).
 2. Install [`CPU-W.cer`](CPU-W%20Files%20For%20Install/CPU-W.cer) first to trust the signing certificate.
 3. Install the two ARM runtime packages in [`CPU-W Files For Install/Dependencies/`](CPU-W%20Files%20For%20Install/Dependencies/) (`Microsoft.VCLibs.ARM.14.00.appx` and `Microsoft.NET.Native.Runtime.1.7.appx`) if not already present on your phone.
-4. Install [`CPU-W_1.2.1.0_ARM.appx`](CPU-W%20Files%20For%20Install/CPU-W_1.2.1.0_ARM.appx) via File Explorer on the phone or **Windows Device Portal** from a PC browser.
+4. Install [`CPU-W_1.2.2.0_ARM.appx`](CPU-W%20Files%20For%20Install/CPU-W_1.2.2.0_ARM.appx) via File Explorer on the phone or **Windows Device Portal** from a PC browser.
 
 ---
 

@@ -64,12 +64,15 @@ namespace CpuW.Services
             int estimatedRamMb = EstimatePhysicalRamTierMb(sys);
 
             // 2. Verify whether the registry-claimed profile violates hard physical hardware invariants
-            var mismatches = new List<string>();
+            var hardSiliconMismatches = new List<string>();
+            var softDisplayMismatches = new List<string>();
+            bool hasDifferentKnownAdreno = false;
+
             if (claimed != null)
             {
                 if (actualCores > 0 && claimed.CoreCount != actualCores)
                 {
-                    mismatches.Add(string.Format("CPU Cores: {0} physical vs {1} claimed ({2})",
+                    hardSiliconMismatches.Add(string.Format("CPU Cores: {0} physical vs {1} claimed ({2})",
                         actualCores, claimed.CoreCount, claimed.DisplayName));
                 }
 
@@ -77,17 +80,22 @@ namespace CpuW.Services
                 {
                     if (claimed.IsArmV8Silicon != actualArmV8)
                     {
-                        mismatches.Add(string.Format("Silicon ISA: {0} physical vs {1} claimed",
+                        hardSiliconMismatches.Add(string.Format("Silicon ISA: {0} physical vs {1} claimed",
                             actualArmV8 ? "ARMv8-A" : "ARMv7-A",
                             claimed.IsArmV8Silicon ? "ARMv8-A" : "ARMv7-A"));
                     }
                 }
 
-                if (hasAdrenoString && !string.IsNullOrEmpty(claimed.GpuToken) &&
-                    dxgiGpu.IndexOf(claimed.GpuToken, StringComparison.OrdinalIgnoreCase) < 0)
+                if (hasAdrenoString && !string.IsNullOrEmpty(claimed.GpuToken))
                 {
-                    mismatches.Add(string.Format("DXGI GPU: {0} physical vs Adreno {1} claimed",
-                        dxgiGpu, claimed.GpuToken));
+                    string detectedGpuToken = ExtractKnownAdrenoModel(dxgiGpu);
+                    if (!string.IsNullOrEmpty(detectedGpuToken) &&
+                        !string.Equals(detectedGpuToken, claimed.GpuToken, StringComparison.OrdinalIgnoreCase))
+                    {
+                        hasDifferentKnownAdreno = true;
+                        hardSiliconMismatches.Add(string.Format("DXGI GPU: {0} physical vs Adreno {1} claimed",
+                            dxgiGpu, claimed.GpuToken));
+                    }
                 }
 
                 if (actualShortPx > 0 && actualLongPx > 0 && claimed.ExpectedShortPixels > 0)
@@ -96,24 +104,24 @@ namespace CpuW.Services
                     bool longEdgeOk = IsLongEdgeCompatible(actualLongPx, claimed.ExpectedLongPixels);
                     if (diffShort > 48 || !longEdgeOk)
                     {
-                        mismatches.Add(string.Format("Panel: {0}x{1} physical vs {2}x{3} claimed",
+                        softDisplayMismatches.Add(string.Format("Panel: {0}x{1} vs {2}x{3} claimed",
                             actualShortPx, actualLongPx, claimed.ExpectedShortPixels, claimed.ExpectedLongPixels));
                     }
                 }
 
                 if (actualDpi > 50 && claimed.FallbackDpi > 50 && Math.Abs(actualDpi - claimed.FallbackDpi) > 75)
                 {
-                    mismatches.Add(string.Format("DPI: {0:0} dpi physical vs {1} dpi claimed",
+                    softDisplayMismatches.Add(string.Format("DPI: {0:0} dpi vs {1} dpi claimed",
                         actualDpi, claimed.FallbackDpi));
                 }
 
-                // Only compare diagonal screen size when full uncropped height is available (avoid false alarms when nav/status bar is subtracted)
+                // Only compare diagonal screen size when full uncropped height is available
                 bool isFullHeight = actualLongPx == 0 || claimed.ExpectedLongPixels == 0 ||
                                     Math.Abs((int)actualLongPx - claimed.ExpectedLongPixels) <= 64;
                 if (isFullHeight && actualInches > 2.5 && claimed.FallbackScreenInches > 2.5 &&
                     Math.Abs(actualInches - claimed.FallbackScreenInches) > 0.45)
                 {
-                    mismatches.Add(string.Format("Size: {0:0.00}\" physical vs {1:0.00}\" claimed",
+                    softDisplayMismatches.Add(string.Format("Size: {0:0.00}\" vs {1:0.00}\" claimed",
                         actualInches, claimed.FallbackScreenInches));
                 }
             }
@@ -148,21 +156,28 @@ namespace CpuW.Services
             int bestScore = scored.Count > 0 ? scored[0].Value : 0;
             DeviceProfile secondMatch = scored.Count > 1 && (bestScore - scored[1].Value) <= 15 ? scored[1].Key : null;
 
-            // Check firmware prefix mismatch even when screen/core counts look similar (e.g. Lumia 830 vs 640)
-            if (claimed != null && mismatches.Count == 0 && bestHwMatch != null && bestHwMatch.ProfileId != claimed.ProfileId)
+            // Combine mismatches: soft display mismatches ONLY count as spoof if they point to a DIFFERENT real profile in the DB
+            // (never override matching CPU core count + ARM ISA + GPU on a genuine phone due to Window.Bounds / DPI scaling quirks).
+            var mismatches = new List<string>(hardSiliconMismatches);
+            bool matchedDifferentProfile = bestHwMatch != null &&
+                                           (claimed == null || bestHwMatch.ProfileId != claimed.ProfileId);
+
+            if (claimed != null && mismatches.Count == 0 && matchedDifferentProfile && bestScore >= 110)
             {
                 bool fwMatchesOther = MatchesFirmwarePrefix(bestHwMatch, fw) && !MatchesFirmwarePrefix(claimed, fw);
                 if (fwMatchesOther)
                 {
                     mismatches.Add(string.Format("Firmware '{0}' belongs to {1}", fw, bestHwMatch.DisplayName));
                 }
+                else if (softDisplayMismatches.Count >= 2)
+                {
+                    mismatches.AddRange(softDisplayMismatches);
+                }
             }
 
-            // Guard: never flag a phone as spoofed against itself!
-            bool matchedDifferentProfile = bestHwMatch != null &&
-                                           (claimed == null || bestHwMatch.ProfileId != claimed.ProfileId);
+            bool isRealSpoof = mismatches.Count > 0 && (matchedDifferentProfile || hardSiliconMismatches.Count > 0 || hasDifferentKnownAdreno);
 
-            if (mismatches.Count > 0 && (matchedDifferentProfile || bestHwMatch == null))
+            if (isRealSpoof)
             {
                 res.IsSpoofed = true;
                 res.TrueOriginalProfile = bestHwMatch ?? WindowsMobileDeviceDb.CreateGenericFallback(sys);
@@ -236,17 +251,21 @@ namespace CpuW.Services
             if (isArm && p.IsArmV8Silicon != actualArmV8)
                 return -100;
 
-            // Hard eliminator: if DXGI reported a concrete Adreno model, it MUST match!
+            // Only hard-eliminate on GPU if DXGI reported a concrete DIFFERENT known Adreno model number
             int score = 40; // Base score for matching core count + ARM generation
             if (hasAdrenoString && !string.IsNullOrEmpty(p.GpuToken))
             {
-                if (dxgiGpu.IndexOf(p.GpuToken, StringComparison.OrdinalIgnoreCase) >= 0)
-                    score += 70;
-                else
-                    return -100;
+                string detectedGpuToken = ExtractKnownAdrenoModel(dxgiGpu);
+                if (!string.IsNullOrEmpty(detectedGpuToken))
+                {
+                    if (string.Equals(detectedGpuToken, p.GpuToken, StringComparison.OrdinalIgnoreCase))
+                        score += 70;
+                    else
+                        return -100;
+                }
             }
 
-            // Screen resolution match (allowing virtual nav bar + status bar chrome deduction on 10586 Window.Bounds fallback)
+            // Screen resolution match (soft penalty instead of hard-eliminate so Window.Bounds/DPI quirks never drop a valid phone)
             if (shortPx > 0 && longPx > 0 && p.ExpectedShortPixels > 0)
             {
                 int ds = Math.Abs((int)shortPx - p.ExpectedShortPixels);
@@ -256,7 +275,7 @@ namespace CpuW.Services
                 else if (ds <= 32 && IsLongEdgeCompatible(longPx, p.ExpectedLongPixels))
                     score += 34;
                 else
-                    return -50;
+                    score -= 10;
             }
 
             // Physical DPI match
@@ -306,6 +325,22 @@ namespace CpuW.Services
             }
 
             return score;
+        }
+
+        private static readonly string[] KnownAdrenoTokens =
+        {
+            "225", "302", "304", "305", "320", "330", "405", "418", "420", "430", "530"
+        };
+
+        private static string ExtractKnownAdrenoModel(string dxgiGpu)
+        {
+            if (string.IsNullOrWhiteSpace(dxgiGpu)) return null;
+            foreach (var tok in KnownAdrenoTokens)
+            {
+                if (dxgiGpu.IndexOf(tok, StringComparison.OrdinalIgnoreCase) >= 0)
+                    return tok;
+            }
+            return null;
         }
 
         private static bool IsLongEdgeCompatible(uint actualLong, int expectedLong)
