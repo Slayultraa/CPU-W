@@ -531,6 +531,14 @@
 
                                         <Rectangle Height="1" Fill="{StaticResource CpuWDividerBrush}" Margin="0,8,0,10" />
 
+                                        <ToggleSwitch Header="Flipping Live Tile (CPU &amp; GPU)"
+                                                      OnContent="Enabled"
+                                                      OffContent="Static icon only"
+                                                      IsOn="{Binding LiveTileEnabled, Mode=TwoWay}"
+                                                      Foreground="{StaticResource CpuWTextPrimaryBrush}" />
+
+                                        <Rectangle Height="1" Fill="{StaticResource CpuWDividerBrush}" Margin="0,8,0,10" />
+
                                         <TextBlock Text="Device profile override"
                                                    Foreground="{StaticResource CpuWTextPrimaryBrush}"
                                                    FontSize="14.5"

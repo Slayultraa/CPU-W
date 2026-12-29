@@ -27,6 +27,7 @@ namespace CpuW.ViewModels
         private const string SettingTempUnitKey = "TempUnitFahrenheit";
         private const string SettingEstimateClockKey = "EstimateLiveClocks";
         private const string SettingShowSpoofBannerKey = "ShowSpoofBanner";
+        private const string SettingLiveTileEnabledKey = "LiveTileEnabled";
         private const string SettingProfileOverrideKey = "ProfileOverrideId";
 
         private readonly SystemInfoService _systemService = new SystemInfoService();
@@ -54,10 +55,11 @@ namespace CpuW.ViewModels
         private string _batteryHeadlinePercent = "--%";
         private string _batteryHeadlineStatus = "Reading battery...";
         private double _batteryBarPercent;
-        private string _appVersionText = "Version 1.1.1.0";
+        private string _appVersionText = "Version 1.2.0.0";
         private bool _useFahrenheit;
         private bool _estimateLiveClocks = true;
         private bool _showSpoofBanner = true;
+        private bool _liveTileEnabled = true;
         private ProfileChoice _selectedProfileChoice;
         private bool _isInitializing = true;
         private bool _sensorsInitialized;
@@ -209,6 +211,19 @@ namespace CpuW.ViewModels
             }
         }
 
+        public bool LiveTileEnabled
+        {
+            get { return _liveTileEnabled; }
+            set
+            {
+                if (SetField(ref _liveTileEnabled, value))
+                {
+                    SaveSetting(SettingLiveTileEnabledKey, value);
+                    PushLiveTileUpdate();
+                }
+            }
+        }
+
         public string TemperatureUnitLabel
         {
             get { return UseFahrenheit ? "°F" : "°C"; }
@@ -258,6 +273,10 @@ namespace CpuW.ViewModels
                 if (values.ContainsKey(SettingShowSpoofBannerKey) && values[SettingShowSpoofBannerKey] is bool)
                 {
                     _showSpoofBanner = (bool)values[SettingShowSpoofBannerKey];
+                }
+                if (values.ContainsKey(SettingLiveTileEnabledKey) && values[SettingLiveTileEnabledKey] is bool)
+                {
+                    _liveTileEnabled = (bool)values[SettingLiveTileEnabledKey];
                 }
                 string overrideId = values.ContainsKey(SettingProfileOverrideKey)
                     ? values[SettingProfileOverrideKey] as string
@@ -471,6 +490,23 @@ namespace CpuW.ViewModels
             RebuildSystemRows();
             RebuildBatteryRows();
             RebuildThermalRows();
+            PushLiveTileUpdate();
+        }
+
+        private void PushLiveTileUpdate()
+        {
+            if (_activeProfile == null) return;
+            string overrideId = _selectedProfileChoice != null ? _selectedProfileChoice.ProfileId : "auto";
+            bool isManualPreview = !string.IsNullOrEmpty(overrideId) && overrideId != "auto";
+
+            string gpuName = _activeProfile.GpuRenderer;
+            if (!isManualPreview && _systemSnap != null && _systemSnap.DxgiGpu != null &&
+                _systemSnap.DxgiGpu.IsAvailable && !string.IsNullOrWhiteSpace(_systemSnap.DxgiGpu.Description))
+            {
+                gpuName = _systemSnap.DxgiGpu.Description;
+            }
+
+            LiveTileService.UpdateLiveTile(_activeProfile.SocName, _activeProfile.SocHeadlineSpeed, gpuName, _liveTileEnabled);
         }
 
         private void UpdateSpoofBannerState()

@@ -116,6 +116,7 @@
     <Compile Include="Services\AntiSpoofService.cs" />
     <Compile Include="Services\BatteryService.cs" />
     <Compile Include="Services\DisplayStorageService.cs" />
+    <Compile Include="Services\LiveTileService.cs" />
     <Compile Include="Services\MobilePlatformHelper.cs" />
     <Compile Include="Services\NativeInterop.cs" />
     <Compile Include="Services\ReportExporter.cs" />

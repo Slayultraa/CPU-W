@@ -1,10 +1,11 @@
-﻿CPU-W v1.1.1.0 — Windows 10 Mobile Install Files
-================================================
+﻿CPU-W v1.2.0.0 — Windows 10 Mobile Install Files (Transparent Flipping Live Tile!)
+==================================================================================
 
 Files included:
 1. CPU-W.cer                                          (Signing certificate — install 1st if not already trusted)
 2. Dependencies\Microsoft.VCLibs.ARM.14.00.appx       (ARM C++ runtime dependency — install 2nd if needed)
 3. Dependencies\Microsoft.NET.Native.Runtime.1.7.appx (ARM .NET Native runtime — install 3rd if needed)
-4. CPU-W_1.1.1.0_ARM.appx                             (Main CPU-W app — install last!)
+4. CPU-W_1.2.0.0_ARM.appx                             (Main CPU-W app — install last!)
 
-Note: If you already installed CPU-W.cer and the 2 Dependencies earlier, you ONLY need to install CPU-W_1.1.1.0_ARM.appx!
+Note: If you already installed CPU-W.cer and the 2 Dependencies earlier, you ONLY need to install CPU-W_1.2.0.0_ARM.appx!
+Open CPU-W once after installing so it pushes your phone's CPU & GPU name to the flipping Live Tile.

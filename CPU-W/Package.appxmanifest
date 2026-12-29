@@ -8,7 +8,7 @@
   <Identity
     Name="CPU-W.WindowsMobile"
     Publisher="CN=CPU-W"
-    Version="1.1.1.0" />
+    Version="1.2.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="d8a3f621-4e7c-4b92-8b3e-6c1d2e5f7a90" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
 
@@ -35,7 +35,7 @@
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png"
         Description="CPU-Z inspired hardware &amp; system diagnostics for Windows 10 Mobile."
-        BackgroundColor="#F40201">
+        BackgroundColor="transparent">
         <uap:DefaultTile
           Wide310x150Logo="Assets\Wide310x150Logo.png"
           Square71x71Logo="Assets\Square71x71Logo.png"
