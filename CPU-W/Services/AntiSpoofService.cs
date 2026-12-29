@@ -93,23 +93,25 @@ namespace CpuW.Services
                 if (actualShortPx > 0 && actualLongPx > 0 && claimed.ExpectedShortPixels > 0)
                 {
                     int diffShort = Math.Abs((int)actualShortPx - claimed.ExpectedShortPixels);
-                    int diffLong = Math.Abs((int)actualLongPx - claimed.ExpectedLongPixels);
-                    // Allow up to ~110px variance on long edge for on-screen navigation bar subtraction on 10586
-                    if (diffShort > 48 || diffLong > 160)
+                    bool longEdgeOk = IsLongEdgeCompatible(actualLongPx, claimed.ExpectedLongPixels);
+                    if (diffShort > 48 || !longEdgeOk)
                     {
                         mismatches.Add(string.Format("Panel: {0}x{1} physical vs {2}x{3} claimed",
                             actualShortPx, actualLongPx, claimed.ExpectedShortPixels, claimed.ExpectedLongPixels));
                     }
                 }
 
-                if (actualDpi > 50 && claimed.FallbackDpi > 50 && Math.Abs(actualDpi - claimed.FallbackDpi) > 55)
+                if (actualDpi > 50 && claimed.FallbackDpi > 50 && Math.Abs(actualDpi - claimed.FallbackDpi) > 75)
                 {
                     mismatches.Add(string.Format("DPI: {0:0} dpi physical vs {1} dpi claimed",
                         actualDpi, claimed.FallbackDpi));
                 }
 
-                if (actualInches > 2.5 && claimed.FallbackScreenInches > 2.5 &&
-                    Math.Abs(actualInches - claimed.FallbackScreenInches) > 0.38)
+                // Only compare diagonal screen size when full uncropped height is available (avoid false alarms when nav/status bar is subtracted)
+                bool isFullHeight = actualLongPx == 0 || claimed.ExpectedLongPixels == 0 ||
+                                    Math.Abs((int)actualLongPx - claimed.ExpectedLongPixels) <= 64;
+                if (isFullHeight && actualInches > 2.5 && claimed.FallbackScreenInches > 2.5 &&
+                    Math.Abs(actualInches - claimed.FallbackScreenInches) > 0.45)
                 {
                     mismatches.Add(string.Format("Size: {0:0.00}\" physical vs {1:0.00}\" claimed",
                         actualInches, claimed.FallbackScreenInches));
@@ -156,7 +158,11 @@ namespace CpuW.Services
                 }
             }
 
-            if (mismatches.Count > 0)
+            // Guard: never flag a phone as spoofed against itself!
+            bool matchedDifferentProfile = bestHwMatch != null &&
+                                           (claimed == null || bestHwMatch.ProfileId != claimed.ProfileId);
+
+            if (mismatches.Count > 0 && (matchedDifferentProfile || bestHwMatch == null))
             {
                 res.IsSpoofed = true;
                 res.TrueOriginalProfile = bestHwMatch ?? WindowsMobileDeviceDb.CreateGenericFallback(sys);
@@ -168,7 +174,9 @@ namespace CpuW.Services
                     ? "High (Silicon + GPU + Panel matched)"
                     : (bestScore >= 85 ? "Medium-High (Core + Panel matched)" : "Hardware mismatch confirmed");
 
-                string origName = res.TrueOriginalProfile.DisplayName;
+                string origName = bestHwMatch != null
+                    ? bestHwMatch.DisplayName
+                    : string.Format("{0}-core {1} hardware", actualCores > 0 ? actualCores : 0, actualArmV8 ? "ARMv8" : "ARMv7");
                 if (res.RunnerUpProfile != null)
                 {
                     origName += " (or " + res.RunnerUpProfile.DisplayName + ")";
@@ -238,15 +246,15 @@ namespace CpuW.Services
                     return -100;
             }
 
-            // Screen resolution match (allowing minor nav-bar height deduction on 10586 Window.Bounds fallback)
+            // Screen resolution match (allowing virtual nav bar + status bar chrome deduction on 10586 Window.Bounds fallback)
             if (shortPx > 0 && longPx > 0 && p.ExpectedShortPixels > 0)
             {
                 int ds = Math.Abs((int)shortPx - p.ExpectedShortPixels);
                 int dl = Math.Abs((int)longPx - p.ExpectedLongPixels);
                 if (ds <= 16 && dl <= 16)
                     score += 45;
-                else if (ds <= 24 && dl <= 150)
-                    score += 32;
+                else if (ds <= 32 && IsLongEdgeCompatible(longPx, p.ExpectedLongPixels))
+                    score += 34;
                 else
                     return -50;
             }
@@ -298,6 +306,16 @@ namespace CpuW.Services
             }
 
             return score;
+        }
+
+        private static bool IsLongEdgeCompatible(uint actualLong, int expectedLong)
+        {
+            if (expectedLong <= 0 || actualLong == 0) return true;
+            // On Windows 10 Mobile (especially 10586 with on-screen nav bar + status bar at 300%-400% scale),
+            // Window.Bounds height can be up to ~18%-20% shorter than physical panel height (e.g. 2272 vs 2560 on Lumia 950).
+            double minAllowed = expectedLong * 0.78;
+            double maxAllowed = expectedLong + 32;
+            return actualLong >= minAllowed && actualLong <= maxAllowed;
         }
 
         private static bool MatchesFirmwarePrefix(DeviceProfile p, string fw)
