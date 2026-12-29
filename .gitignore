@@ -1,0 +1,24 @@
+# Never commit private signing keys!
+*.pfx
+*.snk
+
+# Build & intermediate outputs
+[Bb]in/
+[Oo]bj/
+[Aa]pp[Pp]ackages/
+BundleArtifacts/
+dist/
+_repack_tmp/
+CPU-W/NuGet/
+CPU-W Files For Install.zip
+
+# Visual Studio user/cache files
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.VC.db
+project.lock.json
+project.fragment.lock.json
+artifacts/

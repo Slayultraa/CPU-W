@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CPU-W — Windows 10 Mobile Interactive UI Preview</title>
+<style>
+  :root {
+    --bg: #121212;
+    --header: #1b1b1b;
+    --surface: #181818;
+    --divider: #262626;
+    --purple: #fa0200;
+    --purple-deep: #d50000;
+    --lavender: #ff4040;
+    --indicator: #ff1717;
+    --text: #f0f0f0;
+    --text-sec: #b0b0b0;
+    --text-muted: #787878;
+    --good: #66bb6a;
+    --warn: #ffb74d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0a0a0d;
+    color: var(--text);
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 12px 36px;
+  }
+  .preview-bar {
+    width: 100%;
+    max-width: 420px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-sec);
+  }
+  .preview-bar select {
+    background: #1f1f26;
+    color: var(--text);
+    border: 1px solid #353545;
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-family: inherit;
+    font-size: 12px;
+  }
+  .phone-frame {
+    width: 380px;
+    max-width: 100%;
+    height: 760px;
+    background: #050506;
+    border-radius: 28px;
+    padding: 12px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.75), 0 0 0 2px #26262e;
+    display: flex;
+    flex-direction: column;
+  }
+  .screen {
+    flex: 1;
+    background: var(--bg);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  /* Windows 10 Mobile StatusBar */
+  .w10m-statusbar {
+    height: 22px;
+    background: var(--header);
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text);
+    letter-spacing: 0.2px;
+  }
+  .sb-left, .sb-right { display: flex; align-items: center; gap: 6px; }
+  /* App Header */
+  .app-header {
+    height: 56px;
+    background: var(--header);
+    padding: 0 6px 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .app-logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+  .app-title-wrap { flex: 1; min-width: 0; }
+  .app-title { font-size: 20px; font-weight: 600; line-height: 22px; }
+  .app-sub { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 17px;
+    cursor: pointer;
+    border-radius: 4px;
+    display: grid;
+    place-items: center;
+  }
+  .icon-btn:hover { background: rgba(255,255,255,0.08); }
+  /* Pivot tab strip */
+  .pivot-tabs {
+    background: var(--header);
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid #222;
+  }
+  .pivot-tabs::-webkit-scrollbar { display: none; }
+  .pivot-tab {
+    flex-shrink: 0;
+    padding: 10px 14px 9px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    color: var(--text-sec);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    position: relative;
+  }
+  .pivot-tab.active { color: var(--lavender); }
+  .pivot-tab.active::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 3px;
+    background: var(--indicator);
+  }
+  /* Content area */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    background: var(--bg);
+    scrollbar-width: thin;
+    scrollbar-color: #333 transparent;
+  }
+  .soc-hero {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--divider);
+  }
+  .soc-badge {
+    width: 72px;
+    height: 72px;
+    border-radius: 4px;
+    border: 1px solid #333;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: #222;
+  }
+  .soc-badge img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .soc-name { color: var(--lavender); font-size: 17.5px; font-weight: 700; line-height: 1.25; }
+  .soc-speed { color: var(--lavender); font-size: 16.5px; font-weight: 600; margin-top: 2px; }
+  .spec-row {
+    display: grid;
+    grid-template-columns: 43% 57%;
+    padding: 9px 16px;
+    border-bottom: 1px solid var(--divider);
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .spec-row:last-child { border-bottom: none; }
+  .spec-label { color: var(--text); padding-right: 8px; }
+  .spec-label.indent { padding-left: 18px; }
+  .spec-val { color: var(--lavender); word-break: break-word; white-space: pre-line; }
+  .spec-val.good { color: var(--good); }
+  .spec-val.warn { color: var(--warn); }
+  .spec-val.muted { color: var(--text-muted); }
+  .spec-val.normal { color: var(--text); }
+  .bar-track {
+    height: 4px;
+    background: #2a2a2a;
+    margin-top: 5px;
+    border-radius: 1px;
+    overflow: hidden;
+  }
+  .bar-fill { height: 100%; background: var(--lavender); }
+  .surface-head {
+    background: var(--surface);
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--divider);
+  }
+  .bat-hero {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--surface);
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--divider);
+  }
+  .bat-icon { font-size: 28px; color: var(--lavender); }
+  .bat-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .bat-pct { font-size: 22px; font-weight: 700; color: var(--lavender); }
+  .bat-st { font-size: 12px; color: var(--text-sec); }
+  .sensor-row { padding: 10px 16px; border-bottom: 1px solid var(--divider); }
+  .sensor-top { display: flex; justify-content: space-between; }
+  .sensor-name { font-size: 14.5px; font-weight: 600; }
+  .sensor-status { font-size: 11.5px; color: var(--lavender); }
+  .sensor-status.off { color: var(--text-muted); }
+  .sensor-val { font-size: 13px; color: var(--lavender); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .sensor-val.off { color: var(--text-muted); }
+  .about-wrap { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--divider);
+    border-radius: 4px;
+    padding: 14px;
+  }
+  .sec-lbl { font-size: 11.5px; font-weight: 600; color: var(--lavender); letter-spacing: 0.5px; }
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .uwp-btn {
+    background: #2a2a2a; color: var(--text); border: none; border-radius: 2px;
+    padding: 10px 0; font-family: inherit; font-size: 13px; cursor: pointer;
+  }
+  .uwp-btn.primary { background: var(--purple-deep); color: #fff; }
+  .toggle-line {
+    display: flex; justify-content: space-between; align-items: center; padding: 8px 0;
+    border-bottom: 1px solid var(--divider); font-size: 13.5px;
+  }
+  .toggle-line:last-child { border-bottom: none; }
+  .note-foot { padding: 10px 16px 18px; color: var(--text-muted); font-size: 11px; line-height: 1.4; }
+  /* Windows 10 Mobile Bottom CommandBar */
+  .cmdbar {
+    height: 48px;
+    background: var(--header);
+    border-top: 1px solid #242424;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .cmd-btn {
+    background: transparent; border: none; color: var(--text);
+    padding: 6px 10px; font-size: 11px; font-family: inherit;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    cursor: pointer; border-radius: 2px;
+  }
+  .cmd-btn:hover { background: rgba(255,255,255,0.08); }
+  .cmd-glyph { font-size: 14px; }
+  /* Windows 10 Mobile On-screen Nav Bar */
+  .w10m-navbar {
+    height: 36px;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    color: #cfcfcf;
+    font-size: 15px;
+  }
+  .toast {
+    position: absolute;
+    bottom: 94px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(43,43,43,0.95);
+    border: 1px solid var(--indicator);
+    color: var(--text);
+    padding: 7px 14px;
+    border-radius: 4px;
+    font-size: 12px;
+    display: none;
+    white-space: nowrap;
+  }
+  .toast.show { display: block; }
+  .caption {
+    margin-top: 12px;
+    font-size: 11.5px;
+    color: #888;
+    text-align: center;
+    max-width: 420px;
+  }
+</style>
+</head>
+<body>
+
+<div class="preview-bar">
+  <span>Interactive UWP Preview</span>
+  <select id="deviceSelect" aria-label="Select Windows 10 Mobile device profile"></select>
+</div>
+
+<div class="phone-frame">
+  <div class="screen">
+    <!-- Windows 10 Mobile StatusBar -->
+    <div class="w10m-statusbar">
+      <div class="sb-left"><span>LTE</span><span>&#9679;&#9679;&#9679;&#9675;</span><span>Wi-Fi</span></div>
+      <div class="sb-right"><span>82%</span><span id="sbClock">4:56</span></div>
+    </div>
+
+    <!-- App Header -->
+    <div class="app-header">
+      <img class="app-logo" src="../CPU-W/Assets/CpuWHeaderLogo.png" alt="CPU-W logo" />
+      <div class="app-title-wrap">
+        <div class="app-title">CPU-W</div>
+        <div class="app-sub" id="subBadge">Matched hardware profile + live UWP</div>
+      </div>
+      <button class="icon-btn" title="Copy Validation Report" onclick="copyReport()">&#10003;</button>
+      <button class="icon-btn" title="About / Settings" onclick="switchTab('ABOUT')">&#8942;</button>
+    </div>
+
+    <!-- Pivot Header Tabs -->
+    <div class="pivot-tabs" id="pivotTabs"></div>
+
+    <!-- Tab Body -->
+    <div class="content" id="content"></div>
+
+    <div class="toast" id="toast"></div>
+
+    <!-- Windows 10 Mobile Bottom CommandBar -->
+    <div class="cmdbar">
+      <button class="cmd-btn" onclick="toast('Specs refreshed'); render()"><span class="cmd-glyph">&#8635;</span><span>Refresh</span></button>
+      <button class="cmd-btn" onclick="copyReport()"><span class="cmd-glyph">&#128203;</span><span>Copy</span></button>
+      <button class="cmd-btn" onclick="toast('Share UI opened (UWP)')"><span class="cmd-glyph">&#8618;</span><span>Share</span></button>
+      <button class="cmd-btn" onclick="switchTab('ABOUT')"><span class="cmd-glyph">&#8943;</span><span>More</span></button>
+    </div>
+
+    <!-- Windows 10 Mobile Virtual Navigation Bar -->
+    <div class="w10m-navbar">
+      <span>&#8592;</span>
+      <span>&#8862;</span>
+      <span>&#9906;</span>
+    </div>
+  </div>
+</div>
+
+<p class="caption">Visual preview of the real UWP Windows 10 Mobile project in <code>CPU-W/</code>. Uses your exact Qualcomm Snapdragon SoC logo, bright red accent theme, and custom red microchip icon.</p>
+
+<script>
+const DEVICES = [
+  {
+    id: "lumia_950_xl",
+    name: "Lumia 950 XL (Cityman)",
+    mfg: "Microsoft",
+    soc: "Qualcomm Snapdragon 810",
+    speed: "2.00 GHz",
+    modelCode: "Qualcomm Technologies, Inc MSM8994",
+    board: "msm8994",
+    hw: "qcom",
+    cores: 8,
+    cluster: "HMP (2 clusters)",
+    arch: "ARM Cortex-A57 / A53",
+    topology: "4x ARM Cortex-A53 @ 1.56 GHz\n4x ARM Cortex-A57 @ 2.00 GHz",
+    rev: "r2p1",
+    proc: "20 nm",
+    minMhz: 384,
+    maxMhz: 2000,
+    clusters: [
+      { count: 4, min: 384, max: 1555 },
+      { count: 4, min: 384, max: 1996 }
+    ],
+    gpuVendor: "Qualcomm",
+    gpu: "Adreno (TM) 430 @ 600 MHz",
+    dx: "Direct3D 11 (FL 11.1 / 12.0)",
+    isa: "ARMv8-A (32-bit OS mode)",
+    screen: "5.70 inches",
+    res: "1440 x 2560 pixels",
+    dpi: "518 dpi",
+    scale: "350% (3.50x)",
+    ramTotal: 3072,
+    ramAvail: 1482,
+    storageTotal: 29.12,
+    storageFree: 16.84,
+    batMah: 3340,
+    batMwh: 12859,
+    osVer: "Windows 10 Mobile (1709 / Feature 2)",
+    osBuild: "10.0.15254.603",
+    fw: "01078.00053.16236.35005",
+    hwVer: "4.0.1.1"
+  },
+  {
+    id: "lumia_950",
+    name: "Lumia 950 (Talkman)",
+    mfg: "Microsoft",
+    soc: "Qualcomm Snapdragon 808",
+    speed: "1.82 GHz",
+    modelCode: "Qualcomm Technologies, Inc MSM8992",
+    board: "msm8992",
+    hw: "qcom",
+    cores: 6,
+    cluster: "HMP (2 clusters)",
+    arch: "ARM Cortex-A57 / A53",
+    topology: "4x ARM Cortex-A53 @ 1.44 GHz\n2x ARM Cortex-A57 @ 1.82 GHz",
+    rev: "r1p1",
+    proc: "20 nm",
+    minMhz: 384,
+    maxMhz: 1824,
+    clusters: [
+      { count: 4, min: 384, max: 1440 },
+      { count: 2, min: 384, max: 1824 }
+    ],
+    gpuVendor: "Qualcomm",
+    gpu: "Adreno (TM) 418 @ 600 MHz",
+    dx: "Direct3D 11 (FL 11.1 / 12.0)",
+    isa: "ARMv8-A (32-bit OS mode)",
+    screen: "5.20 inches",
+    res: "1440 x 2560 pixels",
+    dpi: "564 dpi",
+    scale: "400% (4.00x)",
+    ramTotal: 3072,
+    ramAvail: 1320,
+    storageTotal: 29.12,
+    storageFree: 14.30,
+    batMah: 3000,
+    batMwh: 11550,
+    osVer: "Windows 10 Mobile (1709 / Feature 2)",
+    osBuild: "10.0.15254.603",
+    fw: "01078.00053.16236.35022",
+    hwVer: "2.1.1.2"
+  },
+  {
+    id: "hp_elite_x3",
+    name: "HP Elite x3 (Falcon)",
+    mfg: "HP",
+    soc: "Qualcomm Snapdragon 820",
+    speed: "2.15 GHz",
+    modelCode: "Qualcomm Technologies, Inc MSM8996",
+    board: "msm8996",
+    hw: "qcom",
+    cores: 4,
+    cluster: "HMP (2 clusters)",
+    arch: "Qualcomm Kryo",
+    topology: "2x Kryo Silver @ 1.59 GHz\n2x Kryo Gold @ 2.15 GHz",
+    rev: "r2p1",
+    proc: "14 nm FinFET",
+    minMhz: 307,
+    maxMhz: 2150,
+    clusters: [
+      { count: 2, min: 307, max: 1593 },
+      { count: 2, min: 307, max: 2150 }
+    ],
+    gpuVendor: "Qualcomm",
+    gpu: "Adreno (TM) 530 @ 624 MHz",
+    dx: "Direct3D 11 (FL 11.1 / 12.0)",
+    isa: "ARMv8-A (32-bit OS mode)",
+    screen: "5.96 inches",
+    res: "1440 x 2560 pixels",
+    dpi: "493 dpi",
+    scale: "350% (3.50x)",
+    ramTotal: 4096,
+    ramAvail: 2290,
+    storageTotal: 58.24,
+    storageFree: 39.10,
+    batMah: 4150,
+    batMwh: 15978,
+    osVer: "Windows 10 Mobile (1709 / Feature 2)",
+    osBuild: "10.0.15254.603",
+    fw: "0002.0000.0037.0001",
+    hwVer: "1.0.0.0"
+  },
+  {
+    id: "lumia_930",
+    name: "Lumia 930 (Martini)",
+    mfg: "Nokia",
+    soc: "Qualcomm Snapdragon 800",
+    speed: "2.16 GHz",
+    modelCode: "Qualcomm Technologies, Inc MSM8974",
+    board: "msm8974",
+    hw: "qcom",
+    cores: 4,
+    cluster: "SMP (1 cluster)",
+    arch: "Qualcomm Krait 400",
+    topology: "4x Qualcomm Krait 400 @ 2.16 GHz",
+    rev: "r1p1",
+    proc: "28 nm HPm",
+    minMhz: 300,
+    maxMhz: 2157,
+    clusters: [{ count: 4, min: 300, max: 2157 }],
+    gpuVendor: "Qualcomm",
+    gpu: "Adreno (TM) 330 @ 450 MHz",
+    dx: "Direct3D 11 (FL 10.1 / 11.0)",
+    isa: "ARMv7-A (32-bit)",
+    screen: "5.00 inches",
+    res: "1080 x 1920 pixels",
+    dpi: "441 dpi",
+    scale: "300% (3.00x)",
+    ramTotal: 2048,
+    ramAvail: 980,
+    storageTotal: 29.12,
+    storageFree: 11.45,
+    batMah: 2420,
+    batMwh: 9196,
+    osVer: "Windows 10 Mobile (1607 / Anniversary)",
+    osBuild: "10.0.14393.2551",
+    fw: "02540.00019.15236.45005",
+    hwVer: "2.0.0.1"
+  },
+  {
+    id: "lumia_650",
+    name: "Lumia 650 (Saana)",
+    mfg: "Microsoft",
+    soc: "Qualcomm Snapdragon 212",
+    speed: "1.30 GHz",
+    modelCode: "Qualcomm Technologies, Inc MSM8909v2",
+    board: "msm8909",
+    hw: "qcom",
+    cores: 4,
+    cluster: "SMP (1 cluster)",
+    arch: "ARM Cortex-A7",
+    topology: "4x ARM Cortex-A7 @ 1.30 GHz",
+    rev: "r0p5",
+    proc: "28 nm LP",
+    minMhz: 200,
+    maxMhz: 1267,
+    clusters: [{ count: 4, min: 200, max: 1267 }],
+    gpuVendor: "Qualcomm",
+    gpu: "Adreno (TM) 304 @ 400 MHz",
+    dx: "Direct3D 11 (FL 9.3)",
+    isa: "ARMv7-A (32-bit)",
+    screen: "5.00 inches",
+    res: "720 x 1280 pixels",
+    dpi: "294 dpi",
+    scale: "200% (2.00x)",
+    ramTotal: 1024,
+    ramAvail: 410,
+    storageTotal: 14.56,
+    storageFree: 6.72,
+    batMah: 2000,
+    batMwh: 7600,
+    osVer: "Windows 10 Mobile (1709 / Feature 2)",
+    osBuild: "10.0.15254.603",
+    fw: "01078.00042.16352.50012",
+    hwVer: "1.0.2.0"
+  }
+];
+
+const TABS = ["SOC", "DEVICE", "SYSTEM", "BATTERY", "THERMAL", "SENSORS", "ABOUT"];
+let activeTab = "SOC";
+let activeDevice = DEVICES[0];
+let useFahrenheit = false;
+let estimateClocks = true;
+let uptimeSec = 152774; // 1 days, 18:26:14
+
+const sel = document.getElementById("deviceSelect");
+DEVICES.forEach(d => {
+  const o = document.createElement("option");
+  o.value = d.id;
+  o.textContent = d.name + " — " + d.soc.replace("Qualcomm ", "");
+  sel.appendChild(o);
+});
+sel.addEventListener("change", () => {
+  activeDevice = DEVICES.find(d => d.id === sel.value) || DEVICES[0];
+  render();
+});
+
+const tabsEl = document.getElementById("pivotTabs");
+TABS.forEach(t => {
+  const b = document.createElement("button");
+  b.className = "pivot-tab" + (t === activeTab ? " active" : "");
+  b.textContent = t;
+  b.onclick = () => switchTab(t);
+  tabsEl.appendChild(b);
+});
+
+function switchTab(t) {
+  activeTab = t;
+  [...tabsEl.children].forEach(c => c.classList.toggle("active", c.textContent === t));
+  render();
+}
+
+function fmtUptime(s) {
+  const days = Math.floor(s / 86400);
+  const h = String(Math.floor((s % 86400) / 3600)).padStart(2, "0");
+  const m = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+  const sec = String(s % 60).padStart(2, "0");
+  return `${days} days, ${h}:${m}:${sec}`;
+}
+
+function rowHtml(label, val, opts = {}) {
+  const cls = opts.tone ? ` ${opts.tone}` : "";
+  const ind = opts.indent ? " indent" : "";
+  const bar = opts.bar !== undefined ? `<div class="bar-track"><div class="bar-fill" style="width:${opts.bar}%"></div></div>` : "";
+  return `<div class="spec-row"><div class="spec-label${ind}">${label}</div><div class="spec-val${cls}">${val}${bar}</div></div>`;
+}
+
+function genClock(cluster, idx) {
+  if (!estimateClocks) return `${cluster.min} - ${cluster.max} MHz`;
+  const span = cluster.max - cluster.min;
+  const f = idx >= 4 ? (Math.random() < 0.35 ? 0.16 : 0.72 + Math.random() * 0.28) : (0.28 + Math.random() * 0.56);
+  let mhz = Math.round((cluster.min + span * f) / 12) * 12;
+  mhz = Math.max(cluster.min, Math.min(cluster.max, mhz));
+  return `${mhz} MHz (est.)`;
+}
+
+function render() {
+  const d = activeDevice;
+  const el = document.getElementById("content");
+  document.getElementById("subBadge").textContent = "Preview profile: " + d.name.split(" (")[0];
+
+  if (activeTab === "SOC") {
+    let coresHtml = "";
+    let idx = 0;
+    d.clusters.forEach(cl => {
+      for (let i = 0; i < cl.count; i++, idx++) {
+        coresHtml += rowHtml(`CPU ${idx}`, `<span class="clk-val" data-min="${cl.min}" data-max="${cl.max}" data-idx="${idx}">${genClock(cl, idx)}</span>`, { indent: true });
+      }
+    });
+    el.innerHTML = `
+      <div class="soc-hero">
+        <div class="soc-badge"><img src="../CPU-W/Assets/SocLogos/snapdragon_badge.png" alt="Qualcomm Snapdragon" /></div>
+        <div>
+          <div class="soc-name">${d.soc}</div>
+          <div class="soc-speed">${d.speed}</div>
+        </div>
+      </div>
+      ${rowHtml("Model", d.modelCode)}
+      ${rowHtml("Cores", String(d.cores))}
+      ${rowHtml("big.LITTLE", d.cluster)}
+      ${rowHtml("Architecture", d.arch)}
+      ${rowHtml("Topology", d.topology)}
+      ${rowHtml("Revision", d.rev)}
+      ${rowHtml("Process", d.proc)}
+      ${rowHtml("Clock Speed", `${d.minMhz} MHz - ${(d.maxMhz/1000).toFixed(2)} GHz`)}
+      ${coresHtml}
+      ${rowHtml("GPU Vendor", d.gpuVendor)}
+      ${rowHtml("GPU Renderer", d.gpu)}
+      ${rowHtml("DirectX Level", d.dx)}
+      ${rowHtml("Instruction Set", d.isa)}
+      <div class="note-foot">Per-core clock values marked (est.) reflect cluster ranges inside the UWP AppContainer sandbox. Switch to Rated min–max range in ABOUT.</div>
+    `;
+  } else if (activeTab === "DEVICE") {
+    const ramPct = Math.round((d.ramAvail / d.ramTotal) * 100);
+    const stPct = Math.round((d.storageFree / d.storageTotal) * 100);
+    el.innerHTML = `
+      ${rowHtml("Model", d.name)}
+      ${rowHtml("Manufacturer", d.mfg)}
+      ${rowHtml("Board", d.board)}
+      ${rowHtml("Hardware", d.hw)}
+      ${rowHtml("Screen Size", d.screen)}
+      ${rowHtml("Screen Resolution", d.res)}
+      ${rowHtml("Screen Density", d.dpi)}
+      ${rowHtml("Scale Factor", d.scale)}
+      ${rowHtml("Total RAM", `${d.ramTotal} MB`)}
+      ${rowHtml("Available RAM", `${d.ramAvail} MB (${ramPct}%)`, { bar: ramPct })}
+      ${rowHtml("Internal Storage", `${d.storageTotal.toFixed(2)} GB`)}
+      ${rowHtml("Available Storage", `${d.storageFree.toFixed(2)} GB (${stPct}%)`, { bar: stPct })}
+      ${rowHtml("SD Card", "Not inserted / no permission", { tone: "muted" })}
+    `;
+  } else if (activeTab === "SYSTEM") {
+    el.innerHTML = `
+      ${rowHtml("OS Version", d.osVer)}
+      ${rowHtml("OS Build", d.osBuild)}
+      ${rowHtml("Device Family", "Windows.Mobile")}
+      ${rowHtml("API Level", "UniversalApiContract v4.0")}
+      ${rowHtml("Firmware Version", d.fw)}
+      ${rowHtml("Hardware Version", d.hwVer)}
+      ${rowHtml("DirectX", d.dx)}
+      ${rowHtml("Kernel Architecture", "ARM")}
+      ${rowHtml("Logical Processors", String(d.cores))}
+      ${rowHtml("Sandbox / Root", "Standard UWP Sandbox", { tone: "good" })}
+      ${rowHtml("Language / Region", "en-US (US)")}
+      ${rowHtml("System Uptime", `<span id="uptimeVal">${fmtUptime(uptimeSec)}</span>`)}
+    `;
+  } else if (activeTab === "BATTERY") {
+    const rem = Math.round(d.batMwh * 0.82);
+    el.innerHTML = `
+      <div class="bat-hero">
+        <div class="bat-icon">&#128267;</div>
+        <div style="flex:1">
+          <div class="bat-top">
+            <div class="bat-pct">82%</div>
+            <div class="bat-st">Discharging &bull; Battery</div>
+          </div>
+          <div class="bar-track" style="height:6px;margin-top:8px"><div class="bar-fill" style="width:82%;background:var(--indicator)"></div></div>
+        </div>
+      </div>
+      ${rowHtml("Health", "Good (94%)", { tone: "good" })}
+      ${rowHtml("Level", "82%")}
+      ${rowHtml("Status", "Discharging")}
+      ${rowHtml("Power Source", "Battery (Unplugged)")}
+      ${rowHtml("Power Saver", "Off", { tone: "good" })}
+      ${rowHtml("Technology", "Li-Ion")}
+      ${rowHtml("Charge Rate", "-1240 mW")}
+      ${rowHtml("Design Capacity", `${d.batMwh} mWh (${d.batMah} mAh)`)}
+      ${rowHtml("Full Charge Cap.", `${Math.round(d.batMwh * 0.94)} mWh`)}
+      ${rowHtml("Remaining Cap.", `${rem} mWh`)}
+      ${rowHtml("Wear Level", "6.0%")}
+    `;
+  } else if (activeTab === "THERMAL") {
+    const u = useFahrenheit ? "°F" : "°C";
+    el.innerHTML = `
+      <div class="surface-head">
+        <div style="color:var(--lavender);font-size:15px;font-weight:600">Thermal Zones</div>
+        <div style="color:var(--text-muted);font-size:12px;margin-top:2px">Live kernel diode status under Windows 10 Mobile UWP</div>
+      </div>
+      ${rowHtml("Temperature Unit", useFahrenheit ? "Fahrenheit (°F)" : "Celsius (°C)")}
+      ${rowHtml("SoC Thermal (tsens)", `Restricted by UWP (${u})`, { tone: "muted" })}
+      ${rowHtml("GPU Thermal Diode", `Restricted by UWP (${u})`, { tone: "muted" })}
+      ${rowHtml("PMIC Zone", `Restricted by UWP (${u})`, { tone: "muted" })}
+      ${rowHtml("Battery Thermistor", "Not exposed by WinRT Battery", { tone: "muted" })}
+      ${rowHtml("Skin / Chassis", `Restricted by UWP (${u})`, { tone: "muted" })}
+      ${rowHtml("API Note", "Windows 10 Mobile UWP apps run inside an isolated AppContainer sandbox and cannot read kernel thermal diodes (tsens_tz / pm_tz).", { tone: "normal" })}
+    `;
+  } else if (activeTab === "SENSORS") {
+    el.innerHTML = `
+      <div class="surface-head" style="font-size:12px;color:var(--text-muted)">
+        Live Windows.Devices.Sensors telemetry (auto-polling every 350 ms)
+      </div>
+      <div class="sensor-row"><div class="sensor-top"><span class="sensor-name">Accelerometer</span><span class="sensor-status">Active</span></div><div class="sensor-val" id="sAccel">X: 0.02 g  Y: -0.04 g  Z: 0.99 g</div></div>
+      <div class="sensor-row"><div class="sensor-top"><span class="sensor-name">Gyrometer</span><span class="sensor-status">Active</span></div><div class="sensor-val" id="sGyro">X: 0.1  Y: -0.2  Z: 0.0 °/s</div></div>
+      <div class="sensor-row"><div class="sensor-top"><span class="sensor-name">Magnetometer</span><span class="sensor-status">Active</span></div><div class="sensor-val">X: 24.3  Y: -11.8  Z: -38.4 µT</div></div>
+      <div class="sensor-row"><div class="sensor-top"><span class="sensor-name">Compass</span><span class="sensor-status">Active</span></div><div class="sensor-val">Magnetic: 204.6° | True: 196.2°</div></div>
+      <div class="sensor-row"><div class="sensor-top"><span class="sensor-name">Inclinometer</span><span class="sensor-status">Active</span></div><div class="sensor-val">Pitch: 2.1°  Roll: -0.8°  Yaw: 204.5°</div></div>
+      <div class="sensor-row"><div class="sensor-top"><span class="sensor-name">Ambient Light Sensor</span><span class="sensor-status">Active</span></div><div class="sensor-val">184.0 lux</div></div>
+      <div class="sensor-row"><div class="sensor-top"><span class="sensor-name">Barometer</span><span class="sensor-status">Active</span></div><div class="sensor-val">1013.42 hPa</div></div>
+      <div class="sensor-row"><div class="sensor-top"><span class="sensor-name">Proximity Sensor</span><span class="sensor-status">Active</span></div><div class="sensor-val">Clear (Far)</div></div>
+      <div class="sensor-row"><div class="sensor-top"><span class="sensor-name">Orientation Sensor</span><span class="sensor-status">Active</span></div><div class="sensor-val">W: 0.98  X: 0.02  Y: -0.01  Z: 0.19</div></div>
+    `;
+  } else if (activeTab === "ABOUT") {
+    el.innerHTML = `
+      <div class="about-wrap">
+        <div class="card" style="display:flex;align-items:center;gap:14px">
+          <img src="../CPU-W/Assets/CpuWHeaderLogo.png" width="52" height="52" alt="CPU-W" />
+          <div>
+            <div style="font-size:16px;font-weight:600">CPU-W for Windows 10 Mobile</div>
+            <div style="font-size:13px;color:var(--lavender);margin-top:2px">Version 1.0.0.0</div>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">UWP Hardware Diagnostics &bull; Inspired by CPU-Z</div>
+          </div>
+        </div>
+        <div class="sec-lbl">PREFERENCES</div>
+        <div class="card">
+          <div class="toggle-line">
+            <span>Temperature unit</span>
+            <button class="uwp-btn" style="padding:5px 12px" onclick="useFahrenheit=!useFahrenheit;render()">${useFahrenheit ? "Fahrenheit (°F)" : "Celsius (°C)"}</button>
+          </div>
+          <div class="toggle-line">
+            <span>SoC clock display</span>
+            <button class="uwp-btn" style="padding:5px 12px" onclick="estimateClocks=!estimateClocks;render()">${estimateClocks ? "Live est." : "Rated range"}</button>
+          </div>
+        </div>
+        <div class="sec-lbl">DIAGNOSTIC TOOLS</div>
+        <div class="btn-row">
+          <button class="uwp-btn primary" onclick="copyReport()">Copy Report</button>
+          <button class="uwp-btn" onclick="toast('Share UI opened (UWP)')">Share Specs</button>
+        </div>
+        <div class="sec-lbl">TELEMETRY SOURCES</div>
+        <div style="font-size:12px;color:var(--text-sec);line-height:1.55">
+          &bull; <b>Live UWP APIs:</b> OS build, API contract, display size/resolution/DPI, storage/SD free space, battery health/rate, power saver, and onboard sensors.<br/>
+          &bull; <b>Win32 Interop:</b> logical CPU count, architecture, and uptime.<br/>
+          &bull; <b>Hardware Profile DB:</b> SoC model, topology, process node, and Adreno GPU matched via EasClientDeviceInformation.
+        </div>
+      </div>
+    `;
+  }
+}
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => t.classList.remove("show"), 2000);
+}
+
+function copyReport() {
+  const d = activeDevice;
+  const txt = `CPU-W Hardware Validation Report\nDevice: ${d.name}\nSoC: ${d.soc} (${d.speed})\nGPU: ${d.gpu}\nRAM: ${d.ramTotal} MB\nOS: ${d.osVer} (${d.osBuild})`;
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+  toast("Validation report copied");
+}
+
+setInterval(() => {
+  uptimeSec++;
+  const u = document.getElementById("uptimeVal");
+  if (u) u.textContent = fmtUptime(uptimeSec);
+  document.querySelectorAll(".clk-val").forEach(sp => {
+    const cl = { min: +sp.dataset.min, max: +sp.dataset.max };
+    sp.textContent = genClock(cl, +sp.dataset.idx);
+  });
+}, 1000);
+
+setInterval(() => {
+  const a = document.getElementById("sAccel");
+  if (a) a.textContent = `X: ${(Math.random()*0.06-0.03).toFixed(2)} g  Y: ${(Math.random()*0.06-0.05).toFixed(2)} g  Z: ${(0.98+Math.random()*0.02).toFixed(2)} g`;
+  const g = document.getElementById("sGyro");
+  if (g) g.textContent = `X: ${(Math.random()*0.6-0.3).toFixed(1)}  Y: ${(Math.random()*0.6-0.3).toFixed(1)}  Z: ${(Math.random()*0.4-0.2).toFixed(1)} °/s`;
+}, 350);
+
+render();
+</script>
+</body>
+</html>
