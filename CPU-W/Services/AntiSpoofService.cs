@@ -90,7 +90,7 @@ namespace CpuW.Services
                 {
                     string detectedGpuToken = ExtractKnownAdrenoModel(dxgiGpu);
                     if (!string.IsNullOrEmpty(detectedGpuToken) &&
-                        !string.Equals(detectedGpuToken, claimed.GpuToken, StringComparison.OrdinalIgnoreCase))
+                        !AreGpuTokensCompatible(detectedGpuToken, claimed.GpuToken))
                     {
                         hasDifferentKnownAdreno = true;
                         hardSiliconMismatches.Add(string.Format("DXGI GPU: {0} physical vs Adreno {1} claimed",
@@ -251,7 +251,7 @@ namespace CpuW.Services
             if (isArm && p.IsArmV8Silicon != actualArmV8)
                 return -100;
 
-            // Only hard-eliminate on GPU if DXGI reported a concrete DIFFERENT known Adreno model number
+            // Only hard-eliminate on GPU if DXGI reported an incompatible Adreno family
             int score = 40; // Base score for matching core count + ARM generation
             if (hasAdrenoString && !string.IsNullOrEmpty(p.GpuToken))
             {
@@ -260,6 +260,8 @@ namespace CpuW.Services
                 {
                     if (string.Equals(detectedGpuToken, p.GpuToken, StringComparison.OrdinalIgnoreCase))
                         score += 70;
+                    else if (AreGpuTokensCompatible(detectedGpuToken, p.GpuToken))
+                        score += 55;
                     else
                         return -100;
                 }
@@ -329,7 +331,7 @@ namespace CpuW.Services
 
         private static readonly string[] KnownAdrenoTokens =
         {
-            "225", "302", "304", "305", "320", "330", "405", "418", "420", "430", "530"
+            "530", "430", "420", "418", "405", "330", "320", "305", "304", "302", "225"
         };
 
         private static string ExtractKnownAdrenoModel(string dxgiGpu)
@@ -337,10 +339,33 @@ namespace CpuW.Services
             if (string.IsNullOrWhiteSpace(dxgiGpu)) return null;
             foreach (var tok in KnownAdrenoTokens)
             {
-                if (dxgiGpu.IndexOf(tok, StringComparison.OrdinalIgnoreCase) >= 0)
+                if (System.Text.RegularExpressions.Regex.IsMatch(dxgiGpu, @"\b" + tok + @"\b"))
                     return tok;
             }
             return null;
+        }
+
+        private static bool AreGpuTokensCompatible(string detectedToken, string profileToken)
+        {
+            if (string.Equals(detectedToken, profileToken, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            // Qualcomm unified Windows 10 Mobile WDDM drivers report the family name on some Lumias:
+            // e.g. Lumia 950 (Adreno 418) can report "Adreno 430" via the unified Adreno 418/430 driver.
+            bool bothAdreno4xxFlagship =
+                (detectedToken == "418" || detectedToken == "420" || detectedToken == "430") &&
+                (profileToken == "418" || profileToken == "420" || profileToken == "430");
+            if (bothAdreno4xxFlagship)
+                return true;
+
+            // Low/mid-range Snapdragon 200/210/212/400 can share Adreno 30x driver strings.
+            bool bothAdreno30x =
+                (detectedToken == "302" || detectedToken == "304" || detectedToken == "305") &&
+                (profileToken == "302" || profileToken == "304" || profileToken == "305");
+            if (bothAdreno30x)
+                return true;
+
+            return false;
         }
 
         private static bool IsLongEdgeCompatible(uint actualLong, int expectedLong)
