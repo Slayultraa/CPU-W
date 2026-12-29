@@ -22,8 +22,24 @@ namespace CpuW.Services
                 snap.DeviceManufacturer = string.IsNullOrWhiteSpace(eas.SystemManufacturer) ? "Unknown" : eas.SystemManufacturer.Trim();
                 snap.DeviceModel = string.IsNullOrWhiteSpace(eas.SystemProductName) ? "Windows Device" : eas.SystemProductName.Trim();
                 snap.FriendlyName = string.IsNullOrWhiteSpace(eas.FriendlyName) ? snap.DeviceModel : eas.FriendlyName.Trim();
-                snap.HardwareVersion = string.IsNullOrWhiteSpace(eas.SystemHardwareVersion) ? "N/A" : eas.SystemHardwareVersion.Trim();
-                snap.FirmwareVersion = string.IsNullOrWhiteSpace(eas.SystemFirmwareVersion) ? "N/A" : eas.SystemFirmwareVersion.Trim();
+
+                try
+                {
+                    snap.HardwareVersion = string.IsNullOrWhiteSpace(eas.SystemHardwareVersion) ? "N/A" : eas.SystemHardwareVersion.Trim();
+                }
+                catch
+                {
+                    snap.HardwareVersion = "N/A";
+                }
+
+                try
+                {
+                    snap.FirmwareVersion = string.IsNullOrWhiteSpace(eas.SystemFirmwareVersion) ? "N/A" : eas.SystemFirmwareVersion.Trim();
+                }
+                catch
+                {
+                    snap.FirmwareVersion = "N/A";
+                }
             }
             catch
             {
@@ -75,6 +91,8 @@ namespace CpuW.Services
             {
                 snap.ProcessorArchitecture = NativeInterop.FormatArchitecture(sysInfo.wProcessorArchitecture);
                 snap.LogicalProcessors = (int)sysInfo.dwNumberOfProcessors;
+                snap.ProcessorLevel = sysInfo.wProcessorLevel;
+                snap.ProcessorRevision = sysInfo.wProcessorRevision;
             }
             else
             {
@@ -86,15 +104,12 @@ namespace CpuW.Services
                 {
                     snap.ProcessorArchitecture = "ARM";
                 }
-                snap.LogicalProcessors = 0;
+                snap.LogicalProcessors = Math.Max(1, Environment.ProcessorCount);
             }
 
-            ulong totalPhys, availPhys;
-            if (NativeInterop.TryGetPhysicalMemory(out totalPhys, out availPhys))
-            {
-                snap.PhysicalTotalRamBytes = totalPhys;
-                snap.PhysicalAvailRamBytes = availPhys;
-            }
+            // Direct unspoofable silicon probes: CPU instruction set + DXGI kernel GPU driver
+            snap.CpuFeatures = NativeInterop.ProbeArmCpuFeatures();
+            snap.DxgiGpu = NativeInterop.ProbeDxgiGpu();
 
             try
             {
@@ -125,7 +140,7 @@ namespace CpuW.Services
             }
             catch
             {
-                snap.AppVersion = "1.0.0.0";
+                snap.AppVersion = "1.1.0.0";
             }
 
             snap.Uptime = NativeInterop.GetSystemUptime();

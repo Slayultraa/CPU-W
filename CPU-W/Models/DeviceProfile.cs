@@ -16,6 +16,13 @@ namespace CpuW.Models
         public string Manufacturer { get; set; }
         public string[] MatchTokens { get; set; }
 
+        // Physical unspoofable fingerprint invariants
+        public bool IsArmV8Silicon { get; set; }
+        public string GpuToken { get; set; }            // e.g. "430", "418", "530", "405", "330", "305", "304", "302", "225"
+        public int ExpectedShortPixels { get; set; }    // e.g. 1440, 1080, 768, 720, 540, 480
+        public int ExpectedLongPixels { get; set; }     // e.g. 2560, 1920, 1280, 960, 854, 800
+        public string[] FirmwarePrefixes { get; set; }  // e.g. "01078", "02540", "02177", "3051"
+
         // SoC specs
         public string SocVendor { get; set; }
         public string SocName { get; set; }
@@ -40,7 +47,7 @@ namespace CpuW.Models
         public string GpuRenderer { get; set; }
         public string DirectXSupport { get; set; }
 
-        // Device baseline specs (used as fallback when UWP sandbox hides exact physical values)
+        // Device baseline specs
         public double FallbackScreenInches { get; set; }
         public string FallbackResolution { get; set; }
         public int FallbackDpi { get; set; }

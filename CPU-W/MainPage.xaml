@@ -212,6 +212,26 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <Rectangle Height="2" Fill="{StaticResource CpuWActiveIndicatorBrush}" />
+
+                            <!-- Anti-Spoof Alert Banner (auto-visible when DeviceTargetingInfo registry spoof is detected) -->
+                            <Border Background="#261212"
+                                    BorderBrush="#FF4040"
+                                    BorderThickness="0,0,0,1"
+                                    Padding="16,10,16,10"
+                                    Visibility="{Binding IsSpoofBannerVisible, Converter={StaticResource BoolToVis}}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding SpoofBannerHeadline}"
+                                               Foreground="#FF4040"
+                                               FontSize="12.5"
+                                               FontWeight="Bold" />
+                                    <TextBlock Text="{Binding SpoofBannerDetail}"
+                                               Foreground="#F0F0F0"
+                                               FontSize="12.5"
+                                               TextWrapping="Wrap"
+                                               Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
+
                             <!-- SoC Hero Card with user's custom Qualcomm Snapdragon logo -->
                             <Border Background="{StaticResource CpuWBackgroundBrush}" Padding="16,12,16,12">
                                 <Grid>
@@ -264,6 +284,31 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Padding="0,0,0,18">
                             <Rectangle Height="2" Fill="{StaticResource CpuWActiveIndicatorBrush}" />
+
+                            <!-- Detailed Spoof Unmasking Card on DEVICE Tab -->
+                            <Border Background="#261212"
+                                    BorderBrush="#FF4040"
+                                    BorderThickness="0,0,0,1"
+                                    Padding="16,12,16,12"
+                                    Visibility="{Binding IsSpoofBannerVisible, Converter={StaticResource BoolToVis}}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding SpoofBannerHeadline}"
+                                               Foreground="#FF4040"
+                                               FontSize="13.5"
+                                               FontWeight="Bold" />
+                                    <TextBlock Text="{Binding SpoofBannerDetail}"
+                                               Foreground="#F0F0F0"
+                                               FontSize="13"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                    <TextBlock Text="{Binding SpoofBannerProof}"
+                                               Foreground="#FFB74D"
+                                               FontSize="11.5"
+                                               TextWrapping="Wrap"
+                                               Margin="0,5,0,0" />
+                                </StackPanel>
+                            </Border>
+
                             <ItemsControl ItemsSource="{Binding DeviceRows}"
                                           ItemTemplate="{StaticResource SpecRowTemplate}" />
                         </StackPanel>
@@ -489,12 +534,12 @@
                                             Click="OnShareReportClicked" />
                                 </Grid>
 
-                                <TextBlock Text="TELEMETRY SOURCES"
+                                <TextBlock Text="TELEMETRY &amp; ANTI-SPOOF ENGINE"
                                            Foreground="{StaticResource CpuWAccentRedBrush}"
                                            FontSize="12"
                                            FontWeight="SemiBold"
                                            Margin="0,18,0,6" />
-                                <TextBlock Text="• Live UWP APIs: OS build, API contract, display size/resolution/DPI, storage free space, battery report, power saver, and all onboard motion/environment sensors.&#x0a;• Win32 Interop: logical CPU count, architecture, and system uptime (GetNativeSystemInfo / GetTickCount64).&#x0a;• Hardware Profile DB: SoC model, core topology, process node, and Adreno GPU specs matched via EasClientDeviceInformation because UWP sandboxes raw cpufreq and GPU registers."
+                                <TextBlock Text="• Anti-Spoof Original Hardware Detection: Unmasks registry-spoofed phones (HKLM\SYSTEM\Platform\DeviceTargetingInfo, such as Lumias spoofed as RM-1085 / Lumia 950 XL for Windows Update) by cross-checking 7 unspoofable physical invariants: kernel CPU core count, ARMv8/ARMv7 silicon ISA flags (IsProcessorFeaturePresent), live DXGI kernel GPU adapter (CreateDXGIFactory1 Adreno model), raw panel pixel resolution, physical DPI &amp; diagonal inches, baseband firmware prefix, and RAM/flash storage tier.&#x0a;• Live UWP APIs: OS build, API contract, display metrics, storage free space, battery report, power saver, and onboard motion/environment sensors."
                                            Foreground="{StaticResource CpuWTextSecondaryBrush}"
                                            FontSize="12.5"
                                            LineHeight="19"

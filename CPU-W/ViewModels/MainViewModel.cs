@@ -32,6 +32,7 @@ namespace CpuW.ViewModels
         private readonly DisplayStorageService _displayStorageService = new DisplayStorageService();
         private readonly BatteryService _batteryService = new BatteryService();
         private readonly SensorService _sensorService = new SensorService();
+        private readonly AntiSpoofService _antiSpoofService = new AntiSpoofService();
         private readonly Random _rng = new Random();
 
         private DispatcherTimer _uptimeAndClockTimer;
@@ -41,23 +42,29 @@ namespace CpuW.ViewModels
         private DisplayStorageSnapshot _displayStorageSnap;
         private DeviceProfile _activeProfile;
         private BatterySnapshot _batterySnap;
+        private SpoofAnalysisResult _spoofResult;
         private SpecRow _uptimeRow;
         private readonly List<SpecRow> _coreClockRows = new List<SpecRow>();
 
         private string _socTitle = "Qualcomm Snapdragon";
         private string _socSpeed = "Detecting...";
-        private string _socSourceBadge = "Reading device specs...";
+        private string _socSourceBadge = "Probing physical silicon...";
         private ImageSource _socLogoSource;
         private string _batteryHeadlinePercent = "--%";
         private string _batteryHeadlineStatus = "Reading battery...";
         private double _batteryBarPercent;
-        private string _appVersionText = "Version 1.0.3.0";
+        private string _appVersionText = "Version 1.1.0.0";
         private bool _useFahrenheit;
         private bool _estimateLiveClocks = true;
         private ProfileChoice _selectedProfileChoice;
         private bool _isInitializing = true;
         private bool _sensorsInitialized;
         private bool _isSensorsTabActive;
+
+        private bool _isSpoofBannerVisible;
+        private string _spoofBannerHeadline = "";
+        private string _spoofBannerDetail = "";
+        private string _spoofBannerProof = "";
 
         public ObservableCollection<SpecRow> SocRows { get; private set; }
         public ObservableCollection<SpecRow> DeviceRows { get; private set; }
@@ -137,6 +144,30 @@ namespace CpuW.ViewModels
             set { SetField(ref _appVersionText, value); }
         }
 
+        public bool IsSpoofBannerVisible
+        {
+            get { return _isSpoofBannerVisible; }
+            set { SetField(ref _isSpoofBannerVisible, value); }
+        }
+
+        public string SpoofBannerHeadline
+        {
+            get { return _spoofBannerHeadline; }
+            set { SetField(ref _spoofBannerHeadline, value); }
+        }
+
+        public string SpoofBannerDetail
+        {
+            get { return _spoofBannerDetail; }
+            set { SetField(ref _spoofBannerDetail, value); }
+        }
+
+        public string SpoofBannerProof
+        {
+            get { return _spoofBannerProof; }
+            set { SetField(ref _spoofBannerProof, value); }
+        }
+
         public bool UseFahrenheit
         {
             get { return _useFahrenheit; }
@@ -184,7 +215,8 @@ namespace CpuW.ViewModels
         private void BuildProfileChoices()
         {
             ProfileChoices.Clear();
-            ProfileChoices.Add(new ProfileChoice { ProfileId = "auto", Label = "Auto-detect device (Recommended)" });
+            ProfileChoices.Add(new ProfileChoice { ProfileId = "auto", Label = "Auto-detect & Unmask Spoofs (Recommended)" });
+            ProfileChoices.Add(new ProfileChoice { ProfileId = "demo_spoof_640_as_950xl", Label = "Demo: Lumia 640 spoofed as Lumia 950 XL" });
             foreach (var p in WindowsMobileDeviceDb.Profiles)
             {
                 ProfileChoices.Add(new ProfileChoice
@@ -358,42 +390,81 @@ namespace CpuW.ViewModels
             _systemSnap = _systemService.Collect();
             AppVersionText = "Version " + _systemSnap.AppVersion;
 
-            string overrideId = _selectedProfileChoice != null ? _selectedProfileChoice.ProfileId : "auto";
-            bool isOverride = !string.IsNullOrEmpty(overrideId) && overrideId != "auto";
+            // Collect raw display & storage dimensions FIRST so AntiSpoofService can verify physical panel geometry
+            _displayStorageSnap = await _displayStorageService.CollectAsync(null);
+            _batterySnap = _batteryService.GetSnapshot(null);
 
-            if (isOverride)
+            string overrideId = _selectedProfileChoice != null ? _selectedProfileChoice.ProfileId : "auto";
+
+            if (overrideId == "demo_spoof_640_as_950xl")
+            {
+                var true640 = WindowsMobileDeviceDb.Profiles.First(p => p.ProfileId == "lumia_640");
+                var claimed950xl = WindowsMobileDeviceDb.Profiles.First(p => p.ProfileId == "lumia_950_xl");
+                _activeProfile = true640;
+                _spoofResult = new SpoofAnalysisResult
+                {
+                    IsSpoofed = true,
+                    ReportedManufacturerString = "MicrosoftMDG",
+                    ReportedModelString = "RM-1085 (Lumia 950 XL)",
+                    ClaimedProfile = claimed950xl,
+                    TrueOriginalProfile = true640,
+                    ConfidenceLabel = "High (Silicon + GPU + Panel matched)",
+                    MismatchSummary = "CPU Cores: 4 physical vs 8 claimed • Silicon ISA: ARMv7-A vs ARMv8-A • DXGI GPU: Qualcomm Adreno 305 vs Adreno 430 • Panel: 720x1280 (294 dpi) vs 1440x2560 (518 dpi) • Firmware: 02177.*",
+                    BannerHeadline = "REGISTRY SPOOF DETECTED (DEMO)",
+                    BannerDetail = "Registry reports \"MicrosoftMDG RM-1085 (Lumia 950 XL)\", but physical silicon & display match Microsoft Lumia 640."
+                };
+                SocSourceBadge = "Spoof Unmasked: True " + true640.DisplayName;
+            }
+            else if (!string.IsNullOrEmpty(overrideId) && overrideId != "auto")
             {
                 _activeProfile = WindowsMobileDeviceDb.Profiles.FirstOrDefault(p => p.ProfileId == overrideId)
-                                 ?? WindowsMobileDeviceDb.MatchDevice(
-                                     _systemSnap.DeviceManufacturer,
-                                     _systemSnap.DeviceModel,
-                                     _systemSnap.LogicalProcessors,
-                                     _systemSnap.ProcessorArchitecture,
-                                     _systemSnap.IsMobileFamily);
+                                 ?? WindowsMobileDeviceDb.CreateGenericFallback(_systemSnap);
+                _spoofResult = null;
                 SocSourceBadge = "Preview profile: " + _activeProfile.DisplayName;
             }
             else
             {
-                _activeProfile = WindowsMobileDeviceDb.MatchDevice(
-                    _systemSnap.DeviceManufacturer,
-                    _systemSnap.DeviceModel,
-                    _systemSnap.LogicalProcessors,
-                    _systemSnap.ProcessorArchitecture,
-                    _systemSnap.IsMobileFamily);
-                SocSourceBadge = _activeProfile.ProfileId == "generic_detected"
-                    ? "Live UWP / Win32 telemetry"
-                    : "Matched hardware profile + live UWP";
+                _spoofResult = _antiSpoofService.Analyze(_systemSnap, _displayStorageSnap, _batterySnap);
+                _activeProfile = _spoofResult.TrueOriginalProfile ?? WindowsMobileDeviceDb.CreateGenericFallback(_systemSnap);
+
+                if (_spoofResult.IsSpoofed)
+                {
+                    SocSourceBadge = "Spoof Unmasked → True: " + _activeProfile.DisplayName;
+                }
+                else if (_activeProfile.ProfileId == "generic_detected")
+                {
+                    SocSourceBadge = "Live UWP / DXGI silicon telemetry";
+                }
+                else
+                {
+                    SocSourceBadge = "Authentic: " + _activeProfile.DisplayName;
+                }
             }
 
-            // Populate SoC, System, Battery, and Thermal immediately BEFORE awaiting storage I/O
+            // Update Spoof Alert Banner bindings
+            if (_spoofResult != null && _spoofResult.IsSpoofed)
+            {
+                IsSpoofBannerVisible = true;
+                SpoofBannerHeadline = _spoofResult.BannerHeadline;
+                SpoofBannerDetail = _spoofResult.BannerDetail;
+                SpoofBannerProof = _spoofResult.MismatchSummary;
+            }
+            else
+            {
+                IsSpoofBannerVisible = false;
+                SpoofBannerHeadline = "";
+                SpoofBannerDetail = "";
+                SpoofBannerProof = "";
+            }
+
+            // Refresh battery fallback capacity with resolved original profile
             _batterySnap = _batteryService.GetSnapshot(_activeProfile);
+
             RebuildSocRows();
+            RebuildDeviceRows();
             RebuildSystemRows();
             RebuildBatteryRows();
             RebuildThermalRows();
-
-            _displayStorageSnap = await _displayStorageService.CollectAsync(_activeProfile);
-            RebuildDeviceRows();
         }
 
         private void RebuildSocRows()
@@ -414,6 +485,9 @@ namespace CpuW.ViewModels
 
             SocRows.Clear();
             _coreClockRows.Clear();
+
+            string overrideId = _selectedProfileChoice != null ? _selectedProfileChoice.ProfileId : "auto";
+            bool isManualPreview = !string.IsNullOrEmpty(overrideId) && overrideId != "auto";
 
             SocRows.Add(new SpecRow("Model", _activeProfile.SocModelCode));
             SocRows.Add(new SpecRow("Cores", _activeProfile.CoreCount.ToString()));
@@ -455,8 +529,25 @@ namespace CpuW.ViewModels
 
             SocRows.Add(new SpecRow("GPU Vendor", _activeProfile.GpuVendor));
             SocRows.Add(new SpecRow("GPU Renderer", _activeProfile.GpuRenderer));
+
+            // Show live unspoofable DXGI kernel GPU adapter info when running on real hardware
+            if (!isManualPreview && _systemSnap != null && _systemSnap.DxgiGpu != null && _systemSnap.DxgiGpu.IsAvailable)
+            {
+                double sharedMb = _systemSnap.DxgiGpu.SharedSystemMemoryBytes / (1024.0 * 1024.0);
+                string dxgiLine = _systemSnap.DxgiGpu.Description;
+                if (sharedMb > 1)
+                {
+                    dxgiLine += string.Format(" ({0:0} MB shared)", sharedMb);
+                }
+                SocRows.Add(new SpecRow("DXGI Kernel GPU", dxgiLine, tone: SpecValueTone.Good));
+            }
+
             SocRows.Add(new SpecRow("DirectX Level", _activeProfile.DirectXSupport));
-            SocRows.Add(new SpecRow("Instruction Set", _activeProfile.InstructionSet));
+
+            string isaValue = (!isManualPreview && _systemSnap != null && _systemSnap.CpuFeatures != null)
+                ? _systemSnap.CpuFeatures.FormatFeatureSummary(_activeProfile.InstructionSet)
+                : _activeProfile.InstructionSet;
+            SocRows.Add(new SpecRow("Silicon ISA", isaValue));
 
             if (SocRows.Count > 0) SocRows[SocRows.Count - 1].ShowDivider = false;
             UpdateCoreClockValues();
@@ -505,22 +596,49 @@ namespace CpuW.ViewModels
         private void RebuildDeviceRows()
         {
             DeviceRows.Clear();
-            bool isPreview = _selectedProfileChoice != null && _selectedProfileChoice.ProfileId != "auto";
+            string overrideId = _selectedProfileChoice != null ? _selectedProfileChoice.ProfileId : "auto";
+            bool isManualPreview = !string.IsNullOrEmpty(overrideId) && overrideId != "auto";
 
-            string modelValue = isPreview
-                ? string.Format("{0} ({1})", _activeProfile.DisplayName, _activeProfile.Codename)
-                : (_systemSnap.DeviceModel + (_activeProfile.ProfileId != "generic_detected"
-                    ? " (" + _activeProfile.Codename + ")"
-                    : ""));
+            if (_spoofResult != null && _spoofResult.IsSpoofed)
+            {
+                string trueModel = string.Format("{0} ({1})", _activeProfile.DisplayName, _activeProfile.Codename);
+                if (_spoofResult.RunnerUpProfile != null)
+                {
+                    trueModel += " / " + _spoofResult.RunnerUpProfile.DisplayName;
+                }
 
-            string mfgValue = isPreview ? _activeProfile.Manufacturer : _systemSnap.DeviceManufacturer;
+                DeviceRows.Add(new SpecRow("True Original Phone", trueModel, tone: SpecValueTone.Good));
+                DeviceRows.Add(new SpecRow("True Manufacturer", _activeProfile.Manufacturer, tone: SpecValueTone.Good));
+                DeviceRows.Add(new SpecRow("Spoofed Registry",
+                    _spoofResult.ReportedManufacturerString + " " + _spoofResult.ReportedModelString,
+                    tone: SpecValueTone.Warning));
+                DeviceRows.Add(new SpecRow("Spoof Status", "Registry Spoofed (DeviceTargetingInfo)", tone: SpecValueTone.Critical));
+                DeviceRows.Add(new SpecRow("Match Confidence", _spoofResult.ConfidenceLabel));
+                DeviceRows.Add(new SpecRow("Hardware Proof", _spoofResult.MismatchSummary, tone: SpecValueTone.Normal));
+            }
+            else if (isManualPreview)
+            {
+                DeviceRows.Add(new SpecRow("Model", string.Format("{0} ({1})", _activeProfile.DisplayName, _activeProfile.Codename)));
+                DeviceRows.Add(new SpecRow("Manufacturer", _activeProfile.Manufacturer));
+                DeviceRows.Add(new SpecRow("Spoof Status", "Manual Preview Mode", tone: SpecValueTone.Muted));
+            }
+            else
+            {
+                string modelValue = _activeProfile.ProfileId != "generic_detected"
+                    ? string.Format("{0} [{1}] ({2})", _activeProfile.DisplayName, _systemSnap.DeviceModel, _activeProfile.Codename)
+                    : _systemSnap.DeviceModel;
 
-            DeviceRows.Add(new SpecRow("Model", modelValue));
-            DeviceRows.Add(new SpecRow("Manufacturer", mfgValue));
+                DeviceRows.Add(new SpecRow("Model", modelValue));
+                DeviceRows.Add(new SpecRow("Manufacturer", _systemSnap.DeviceManufacturer));
+                DeviceRows.Add(new SpecRow("Hardware Integrity",
+                    _spoofResult != null ? _spoofResult.ConfidenceLabel : "Authentic Hardware",
+                    tone: SpecValueTone.Good));
+            }
+
             DeviceRows.Add(new SpecRow("Board", _activeProfile.BoardName));
             DeviceRows.Add(new SpecRow("Hardware", _activeProfile.HardwarePlatform));
 
-            if (isPreview || _displayStorageSnap == null)
+            if (isManualPreview || _displayStorageSnap == null || _displayStorageSnap.RawShortPixels == 0)
             {
                 DeviceRows.Add(new SpecRow("Screen Size", string.Format("{0:0.00} inches", _activeProfile.FallbackScreenInches)));
                 DeviceRows.Add(new SpecRow("Screen Resolution", _activeProfile.FallbackResolution));
@@ -539,8 +657,8 @@ namespace CpuW.ViewModels
             {
                 double appUsageMb = _systemSnap.AppMemoryUsageBytes / (1024.0 * 1024.0);
                 double appLimitMb = _systemSnap.AppMemoryLimitBytes / (1024.0 * 1024.0);
-                DeviceRows.Add(new SpecRow("Total RAM", string.Format("{0} MB (spec)", _activeProfile.TotalRamMB)));
-                if (appLimitMb > 0)
+                DeviceRows.Add(new SpecRow("Total RAM", string.Format("{0} MB", _activeProfile.TotalRamMB)));
+                if (!isManualPreview && appLimitMb > 0)
                 {
                     double appFreeMb = Math.Max(0, appLimitMb - appUsageMb);
                     double freePct = Math.Min(100, (appFreeMb * 100.0) / appLimitMb);
@@ -558,7 +676,7 @@ namespace CpuW.ViewModels
                     string.Format("{0:0.0} / {1:0.0} MB", appUsageMb, appLimitMb)));
             }
 
-            if (_displayStorageSnap != null && _displayStorageSnap.HasInternalStorage)
+            if (!isManualPreview && _displayStorageSnap != null && _displayStorageSnap.HasInternalStorage)
             {
                 DeviceRows.Add(new SpecRow("Internal Storage", string.Format("{0:0.00} GB", _displayStorageSnap.InternalTotalGB)));
                 DeviceRows.Add(new SpecRow("Available Storage",
@@ -568,7 +686,7 @@ namespace CpuW.ViewModels
             else if (_activeProfile.NominalStorageGB > 0)
             {
                 DeviceRows.Add(new SpecRow("Internal Storage", string.Format("{0:0} GB (nominal)", _activeProfile.NominalStorageGB)));
-                DeviceRows.Add(new SpecRow("Available Storage", "Unavailable", tone: SpecValueTone.Muted));
+                DeviceRows.Add(new SpecRow("Available Storage", "Preview / Unavailable", tone: SpecValueTone.Muted));
             }
 
             if (DeviceRows.Count > 0) DeviceRows[DeviceRows.Count - 1].ShowDivider = false;
@@ -586,10 +704,21 @@ namespace CpuW.ViewModels
             SystemRows.Add(new SpecRow("Hardware Version", _systemSnap.HardwareVersion));
             SystemRows.Add(new SpecRow("DirectX", _activeProfile.DirectXSupport));
             SystemRows.Add(new SpecRow("Kernel Architecture", _systemSnap.ProcessorArchitecture));
-            SystemRows.Add(new SpecRow("Logical Processors", _systemSnap.LogicalProcessors > 0
+            SystemRows.Add(new SpecRow("Physical CPU Cores", _systemSnap.LogicalProcessors > 0
                 ? _systemSnap.LogicalProcessors.ToString()
                 : _activeProfile.CoreCount.ToString()));
-            SystemRows.Add(new SpecRow("Sandbox / Root", "Standard UWP Sandbox", tone: SpecValueTone.Good));
+
+            if (_spoofResult != null && _spoofResult.IsSpoofed)
+            {
+                SystemRows.Add(new SpecRow("Registry Targeting",
+                    "Spoofed (" + _spoofResult.ReportedModelString + " → True: " + _activeProfile.DisplayName + ")",
+                    tone: SpecValueTone.Warning));
+            }
+            else
+            {
+                SystemRows.Add(new SpecRow("Sandbox / Integrity", "Standard UWP • Genuine Targeting", tone: SpecValueTone.Good));
+            }
+
             SystemRows.Add(new SpecRow("Language / Region", _systemSnap.Language + " (" + _systemSnap.Region + ")"));
 
             _uptimeRow = new SpecRow("System Uptime", FormatUptime(_systemSnap.Uptime));

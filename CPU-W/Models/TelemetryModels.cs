@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using CpuW.Services;
 
 namespace CpuW.Models
 {
@@ -70,6 +71,11 @@ namespace CpuW.Models
 
     public class DisplayStorageSnapshot
     {
+        public uint RawShortPixels { get; set; }
+        public uint RawLongPixels { get; set; }
+        public double RawDpi { get; set; }
+        public double PhysicalDiagonalInches { get; set; }
+
         public string ScreenSizeText { get; set; }
         public string ResolutionText { get; set; }
         public string DensityText { get; set; }
@@ -104,6 +110,10 @@ namespace CpuW.Models
         public string ApiContractLevel { get; set; }
         public string ProcessorArchitecture { get; set; }
         public int LogicalProcessors { get; set; }
+        public ushort ProcessorLevel { get; set; }
+        public ushort ProcessorRevision { get; set; }
+        public ArmCpuFeatureInfo CpuFeatures { get; set; }
+        public DxgiGpuInfo DxgiGpu { get; set; }
         public ulong? PhysicalTotalRamBytes { get; set; }
         public ulong? PhysicalAvailRamBytes { get; set; }
         public ulong AppMemoryUsageBytes { get; set; }
@@ -113,5 +123,19 @@ namespace CpuW.Models
         public string AppVersion { get; set; }
         public TimeSpan Uptime { get; set; }
         public bool IsMobileFamily { get; set; }
+    }
+
+    public class SpoofAnalysisResult
+    {
+        public bool IsSpoofed { get; set; }
+        public string ReportedModelString { get; set; }
+        public string ReportedManufacturerString { get; set; }
+        public DeviceProfile ClaimedProfile { get; set; }
+        public DeviceProfile TrueOriginalProfile { get; set; }
+        public DeviceProfile RunnerUpProfile { get; set; }
+        public string ConfidenceLabel { get; set; }
+        public string MismatchSummary { get; set; }
+        public string BannerHeadline { get; set; }
+        public string BannerDetail { get; set; }
     }
 }

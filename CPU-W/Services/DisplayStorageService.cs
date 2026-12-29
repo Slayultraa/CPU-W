@@ -43,6 +43,8 @@ namespace CpuW.Services
                 {
                     uint shortSide = Math.Min(rawW, rawH);
                     uint longSide = Math.Max(rawW, rawH);
+                    snap.RawShortPixels = shortSide;
+                    snap.RawLongPixels = longSide;
                     snap.ResolutionText = string.Format("{0} x {1} pixels", shortSide, longSide);
                     snap.EffectiveResolutionText = string.Format("{0:0} x {1:0} ep", shortSide / rawScale, longSide / rawScale);
                 }
@@ -56,6 +58,7 @@ namespace CpuW.Services
                 double dpiY = display.RawDpiY;
                 if (dpiX > 0)
                 {
+                    snap.RawDpi = dpiX;
                     snap.DensityText = string.Format("{0:0} dpi", dpiX);
                 }
                 else if (profile != null && profile.FallbackDpi > 0)
@@ -75,6 +78,7 @@ namespace CpuW.Services
 
                 if (diagonal.HasValue && diagonal.Value > 0.5)
                 {
+                    snap.PhysicalDiagonalInches = diagonal.Value;
                     snap.ScreenSizeText = string.Format("{0:0.00} inches", diagonal.Value);
                 }
                 else if (rawW > 0 && rawH > 0 && dpiX > 0 && dpiY > 0)
@@ -82,6 +86,7 @@ namespace CpuW.Services
                     double wIn = rawW / dpiX;
                     double hIn = rawH / dpiY;
                     double diag = Math.Sqrt(wIn * wIn + hIn * hIn);
+                    snap.PhysicalDiagonalInches = diag;
                     snap.ScreenSizeText = string.Format("{0:0.00} inches", diag);
                 }
                 else if (profile != null && profile.FallbackScreenInches > 0)
@@ -136,10 +141,7 @@ namespace CpuW.Services
                 snap.HasInternalStorage = false;
             }
 
-            // Note: KnownFolders.RemovableDevices is intentionally omitted to avoid Windows 10 Mobile
-            // storage broker stalls when no FileTypeAssociation is registered.
             snap.HasSdCard = false;
-
             return snap;
         }
 
